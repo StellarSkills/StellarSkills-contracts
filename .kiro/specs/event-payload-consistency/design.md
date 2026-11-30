@@ -2,9 +2,9 @@
 
 ## Overview
 
-The Hamplard contract emits events for every significant state transition. Currently 19 events have inconsistent payloads — missing actor addresses, missing ledger sequences, missing primary IDs in data, or wrong types. This design describes the exact code changes to bring all 19 into compliance with a single documented convention, and explains how the 323 snapshot tests are affected.
+The StellarSkills contract emits events for every significant state transition. Currently 19 events have inconsistent payloads — missing actor addresses, missing ledger sequences, missing primary IDs in data, or wrong types. This design describes the exact code changes to bring all 19 into compliance with a single documented convention, and explains how the 323 snapshot tests are affected.
 
-No new dependencies, new types, or architectural changes are introduced. Every fix is a one-line edit to an `env.events().publish(...)` call in `contracts/hamplard/src/lib.rs`.
+No new dependencies, new types, or architectural changes are introduced. Every fix is a one-line edit to an `env.events().publish(...)` call in `contracts/stellarskills/src/lib.rs`.
 
 ---
 
@@ -98,7 +98,7 @@ The events were added incrementally without a written convention. Each developer
 
 ## Fix Implementation
 
-All changes are in `contracts/hamplard/src/lib.rs`. There are exactly 19 `env.events().publish(...)` calls to edit. The topics tuple is untouched in every case; only the data argument changes.
+All changes are in `contracts/stellarskills/src/lib.rs`. There are exactly 19 `env.events().publish(...)` calls to edit. The topics tuple is untouched in every case; only the data argument changes.
 
 ### `course_registered` — add instructor and ledger_seq
 
@@ -496,7 +496,7 @@ Apply the same pattern to every changed event.
 Run the test suite to regenerate snapshots if the runner requires it:
 
 ```bash
-# From contracts/hamplard/
+# From contracts/stellarskills/
 cargo test
 ```
 

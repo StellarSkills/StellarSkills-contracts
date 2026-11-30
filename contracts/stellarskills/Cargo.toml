@@ -1,11 +1,11 @@
 [package]
-name = "hamplard"
+name = "stellarskills"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "Hamplard — On-chain course enrollment, payments, and certificate issuance on Stellar Soroban"
-authors = ["Hamplard Team"]
-repository = "https://github.com/Hamplard-Hub/Hamplard--contracts"
+description = "StellarSkills — On-chain course enrollment, payments, and certificate issuance on Stellar Soroban"
+authors = ["StellarSkills Team"]
+repository = "https://github.com/StellarSkills/StellarSkills-contracts"
 
 [lib]
 crate-type = ["cdylib", "rlib"]

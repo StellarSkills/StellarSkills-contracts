@@ -68,7 +68,7 @@ can enforce it.
 
 2.4 WHEN the contract is built against `soroban-sdk = "29.0.1"` THEN all existing test
 assertions SHALL continue to pass, including the 323 snapshot files in
-`contracts/hamplard/test_snapshots/test/`.
+`contracts/stellarskills/test_snapshots/test/`.
 
 2.5 WHEN the contract is built against `soroban-sdk = "29.0.1"` THEN a migration notes
 document SHALL be written at `docs/sdk-v29-migration.md` recording every API change observed

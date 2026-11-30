@@ -2,7 +2,7 @@
 
 ## Introduction
 
-The Hamplard contract emits events for every significant state transition so
+The StellarSkills contract emits events for every significant state transition so
 that off-chain indexers (the NestJS backend, analytics pipelines, etc.) can
 reconstruct platform state without polling. Currently the event payloads are
 inconsistent: some events carry the actor address and ledger sequence in their

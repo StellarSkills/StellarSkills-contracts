@@ -1,6 +1,6 @@
 # Contract Benchmarks
 
-Baseline CPU and memory measurements for the most write-heavy Hamplard
+Baseline CPU and memory measurements for the most write-heavy StellarSkills
 contract paths. These are regression baselines, not Stellar network fee
 quotes: they use the Soroban host cost model from `soroban-sdk` 22 and the
 test environment's default budget.
@@ -8,7 +8,7 @@ test environment's default budget.
 ## Reproduce
 
 ```bash
-cargo test -p hamplard benchmark_ -- --ignored --nocapture
+cargo test -p stellarskills benchmark_ -- --ignored --nocapture
 ```
 
 Each test prints one line per measured invocation:

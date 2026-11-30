@@ -1,6 +1,6 @@
-//! # Hamplard — On-chain course enrollment, payments, and certificates
+//! # StellarSkills — On-chain course enrollment, payments, and certificates
 //!
-//! Hamplard is a Soroban contract for course registration, enrollment payments,
+//! StellarSkills is a Soroban contract for course registration, enrollment payments,
 //! certificates, and refund processing. Course records and payment state live
 //! on-chain; course content and student progress remain off-chain.
 //!
@@ -148,15 +148,16 @@ impl From<Error> for soroban_sdk::Error {
 
 // Embed version and source metadata into the deployed Wasm so operators can
 // identify which build is live after an upgrade.
-soroban_sdk::contractmeta!(key = "version", val = env!("CARGO_PKG_VERSION"));
-soroban_sdk::contractmeta!(key = "repo", val = "https://github.com/hamplard/hamplard");
 soroban_sdk::contractmeta!(key = "version", val = "0.1.0");
-soroban_sdk::contractmeta!(key = "repo", val = "https://github.com/Hamplard-Hub/Hamplard--contracts");
+soroban_sdk::contractmeta!(
+    key = "repo",
+    val = "https://github.com/StellarSkills/StellarSkills-contracts"
+);
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
-pub enum HamplardError {
+pub enum StellarSkillsError {
     CourseNotActive = 1,
     TokenNotApproved = 2,
 }
@@ -264,8 +265,6 @@ pub struct RiskFeeApplied {
     pub risk_surcharge_bps: u32,
     pub effective_fee_bps: u32,
     pub platform_fee: i128,
-    pub course_id: String,
-    pub student: Address,
 }
 
 #[contracttype]
@@ -712,22 +711,6 @@ pub struct InstructorStats {
 /// Hot enrollment and revenue counters for a course, stored separately from
 /// the static `Course` metadata so enrollments do not rewrite the full
 /// `Course` entry.
-/// Lifecycle state of a student's enrollment in a course.
-#[contracttype]
-#[derive(Clone, Debug, PartialEq)]
-pub enum EnrollmentStatus {
-    /// No enrollment record exists for this student/course pair.
-    None,
-    /// Enrolled and currently within the enrollment window.
-    Active,
-    /// Enrolled, not completed, and past the course's enrollment expiry.
-    Expired,
-    /// Enrollment has been marked completed.
-    Completed,
-    /// Enrollment was refunded and archived to enrollment history.
-    Refunded,
-}
-
 #[contracttype]
 #[derive(Clone, Debug, PartialEq)]
 pub struct CourseStats {
@@ -1010,10 +993,10 @@ fn risk_surcharge(
 }
 
 #[contract]
-pub struct HamplardContract;
+pub struct StellarSkillsContract;
 
 #[contractimpl]
-impl HamplardContract {
+impl StellarSkillsContract {
     /// Minimum ledgers before instance storage TTL extension is triggered (~1 year)
     const INSTANCE_TTL_THRESHOLD: u32 = 6_000_000;
     const INSTANCE_TTL_EXTEND_TO: u32 = 6_300_000;
@@ -2248,7 +2231,7 @@ impl HamplardContract {
     }
 
     /// Admin archives a course permanently and optionally issues refunds.
-    /// This is the primary refund mechanism in Hamplard — only admins can initiate refunds.
+    /// This is the primary refund mechanism in StellarSkills — only admins can initiate refunds.
     ///
     /// **Refund Behavior:**
     /// - If `students_to_refund` is provided, the contract refunds each listed student
@@ -2711,7 +2694,6 @@ impl HamplardContract {
             soroban_sdk::panic_with_error!(&env, Error::Unauthorized);
         }
 
-        if !is_admin && Self::is_instructor_frozen_internal(&env, &course.instructor) {
         if !Self::is_admin(&env, &caller)
             && Self::is_instructor_frozen_internal(&env, &course.instructor)
         {
@@ -2823,7 +2805,6 @@ impl HamplardContract {
             soroban_sdk::panic_with_error!(&env, Error::Unauthorized);
         }
 
-        if !is_admin && Self::is_instructor_frozen_internal(&env, &course.instructor) {
         if !Self::is_admin(&env, &caller)
             && Self::is_instructor_frozen_internal(&env, &course.instructor)
         {
@@ -6852,7 +6833,7 @@ impl HamplardContract {
         }
 
         if !Self::is_token_approved(env.clone(), token.clone()) {
-            soroban_sdk::panic_with_error!(&env, HamplardError::TokenNotApproved);
+            soroban_sdk::panic_with_error!(&env, StellarSkillsError::TokenNotApproved);
         }
 
         let token_client = token::Client::new(&env, &token);
@@ -9179,7 +9160,7 @@ impl HamplardContract {
         }
 
         if course.status != CourseStatus::Active {
-            soroban_sdk::panic_with_error!(&env, HamplardError::CourseNotActive);
+            soroban_sdk::panic_with_error!(&env, StellarSkillsError::CourseNotActive);
         }
 
         if !env
@@ -9187,7 +9168,7 @@ impl HamplardContract {
             .instance()
             .has(&DataKey::ApprovedToken(course.token.clone()))
         {
-            soroban_sdk::panic_with_error!(&env, HamplardError::TokenNotApproved);
+            soroban_sdk::panic_with_error!(&env, StellarSkillsError::TokenNotApproved);
         }
 
         // Reject duplicate open cases for the same (caller, course_id) pair.

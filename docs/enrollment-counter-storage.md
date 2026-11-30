@@ -82,7 +82,7 @@ separately scheduled treasury update can still mutate instance configuration.
 Run the focused regressions with:
 
 ```sh
-cargo test -p hamplard --test enrollment_counter -- --nocapture
+cargo test -p stellarskills --test enrollment_counter -- --nocapture
 ```
 
 They assert unchanged instance data for normal enrollment in different courses,

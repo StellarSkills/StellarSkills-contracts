@@ -1,15 +1,15 @@
-use hamplard::{DataKey, HamplardContract, HamplardContractClient};
 use soroban_sdk::{
     testutils::{storage::Instance, Address as _, Ledger},
     token, Address, BytesN, Env, String, Vec,
 };
+use stellarskills::{DataKey, StellarSkillsContract, StellarSkillsContractClient};
 
 fn setup() -> (Env, Address, Address, Address, Address) {
     let env = Env::default();
     env.mock_all_auths();
     let admin = Address::generate(&env);
     let id = env.register(
-        HamplardContract,
+        StellarSkillsContract,
         (
             &admin,
             &Address::generate(&env),
@@ -20,7 +20,7 @@ fn setup() -> (Env, Address, Address, Address, Address) {
             &17_280u32,
         ),
     );
-    let client = HamplardContractClient::new(&env, &id);
+    let client = StellarSkillsContractClient::new(&env, &id);
     let token = env
         .register_stellar_asset_contract_v2(Address::generate(&env))
         .address();
@@ -49,7 +49,7 @@ fn setup() -> (Env, Address, Address, Address, Address) {
 #[test]
 fn enrollment_counter_budget() {
     let (env, id, admin, student, _) = setup();
-    let client = HamplardContractClient::new(&env, &id);
+    let client = StellarSkillsContractClient::new(&env, &id);
     client.set_platform_enrollment_cap(&admin, &Some(2));
     for name in ["BUDGET-ONE", "BUDGET-TWO"] {
         let before = env.as_contract(&id, || env.storage().instance().all());
@@ -90,7 +90,7 @@ fn enrollment_counter_budget() {
 #[test]
 fn legacy_count_survives_migration_and_completion_preserves_cap() {
     let (env, id, admin, student, token_id) = setup();
-    let client = HamplardContractClient::new(&env, &id);
+    let client = StellarSkillsContractClient::new(&env, &id);
     env.as_contract(&id, || {
         env.storage()
             .instance()
@@ -184,7 +184,7 @@ fn legacy_count_survives_migration_and_completion_preserves_cap() {
 #[test]
 fn enrollment_counter_increments_on_multiple_students() {
     let (env, id, admin, student, token_id) = setup();
-    let client = HamplardContractClient::new(&env, &id);
+    let client = StellarSkillsContractClient::new(&env, &id);
     let token_client = token::StellarAssetClient::new(&env, &token_id);
     
     client.set_platform_enrollment_cap(&admin, &Some(10));
@@ -207,7 +207,7 @@ fn enrollment_counter_increments_on_multiple_students() {
 #[test]
 fn enrollment_counter_decrements_on_refund() {
     let (env, id, admin, student, token_id) = setup();
-    let client = HamplardContractClient::new(&env, &id);
+    let client = StellarSkillsContractClient::new(&env, &id);
     let token_client = token::StellarAssetClient::new(&env, &token_id);
     
     client.set_platform_enrollment_cap(&admin, &Some(5));
@@ -230,7 +230,7 @@ fn enrollment_counter_decrements_on_refund() {
 #[test]
 fn enrollment_cap_enforcement_at_boundary() {
     let (env, id, admin, student, token_id) = setup();
-    let client = HamplardContractClient::new(&env, &id);
+    let client = StellarSkillsContractClient::new(&env, &id);
     let token_client = token::StellarAssetClient::new(&env, &token_id);
     
     client.set_platform_enrollment_cap(&admin, &Some(1));
@@ -251,7 +251,7 @@ fn enrollment_cap_enforcement_at_boundary() {
 #[test]
 fn enrollment_counter_unaffected_by_certificate_issuance() {
     let (env, id, admin, student, _) = setup();
-    let client = HamplardContractClient::new(&env, &id);
+    let client = StellarSkillsContractClient::new(&env, &id);
     
     client.set_platform_enrollment_cap(&admin, &Some(5));
     
@@ -287,7 +287,7 @@ fn enrollment_counter_unaffected_by_certificate_issuance() {
 #[test]
 fn enrollment_counter_persists_across_ledger_advances() {
     let (env, id, admin, student, token_id) = setup();
-    let client = HamplardContractClient::new(&env, &id);
+    let client = StellarSkillsContractClient::new(&env, &id);
     let token_client = token::StellarAssetClient::new(&env, &token_id);
     
     client.set_platform_enrollment_cap(&admin, &Some(10));

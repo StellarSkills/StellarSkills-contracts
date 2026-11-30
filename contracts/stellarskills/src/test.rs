@@ -33,7 +33,7 @@ fn setup() -> (Env, Address, Address, Address, Address, Address, Address) {
 
     // Deploy and atomically initialize contract via __constructor
     let contract_id = env.register(
-        HamplardContract,
+        StellarSkillsContract,
         (
             &admin, &sec_admin, &treasury, &20u32, &50u32, &1000u32, &17_280u32,
         ), // 20% fee, 50 courses max, 1000-ledger refund window, 17280-ledger revocation challenge period
@@ -49,7 +49,7 @@ fn setup() -> (Env, Address, Address, Address, Address, Address, Address) {
     // Fund student with 10,000 USDC (100_000_000_000 stroops)
     token_client.mint(&student, &100_000_000_000);
 
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     client.add_approved_token(&admin, &token_id);
 
     (
@@ -121,7 +121,7 @@ macro_rules! invoke_with_auths {
 
 fn register_and_approve_course(
     env: &Env,
-    client: &HamplardContractClient,
+    client: &StellarSkillsContractClient,
     token_id: &Address,
     admin: &Address,
     instructor: &Address,
@@ -150,7 +150,7 @@ fn register_and_approve_course(
 /// would in production. Refunds draw the platform-fee share from this reserve.
 fn fund_refund_reserve_for_test(
     env: &Env,
-    client: &HamplardContractClient,
+    client: &StellarSkillsContractClient,
     token_id: &Address,
     amount: i128,
 ) {
@@ -175,7 +175,7 @@ fn evidence_hash(env: &Env, value: &str) -> BytesN<32> {
 
 fn get_enrollment_ref(
     env: &Env,
-    client: &HamplardContractClient,
+    client: &StellarSkillsContractClient,
     student: &Address,
     course_id: &str,
 ) -> String {
@@ -194,7 +194,7 @@ fn next_solvency_random(seed: &mut u64) -> u64 {
 
 fn assert_token_solvency(
     env: &Env,
-    client: &HamplardContractClient,
+    client: &StellarSkillsContractClient,
     contract_id: &Address,
     token_id: &Address,
     instructors: &[Address],
@@ -236,7 +236,7 @@ fn assert_token_solvency(
 #[test]
 fn test_init_success() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Platform fee should be 20%
     assert_eq!(client.get_platform_fee(&admin), 20);
@@ -248,8 +248,8 @@ fn test_init_rejects_zero_max_courses_per_instructor() {
     let env = Env::default();
     env.mock_all_auths();
 
-    let contract_id = env.register(HamplardContract, ());
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let contract_id = env.register(StellarSkillsContract, ());
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let admin = Address::generate(&env);
     let sec_admin = Address::generate(&env);
@@ -264,7 +264,7 @@ fn test_init_rejects_zero_max_courses_per_instructor() {
 #[should_panic(expected = "Error(Contract, #51)")]
 fn test_update_max_courses_limit_rejects_zero() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.update_max_courses_limit(&admin, &0u32);
 }
@@ -272,7 +272,7 @@ fn test_update_max_courses_limit_rejects_zero() {
 #[test]
 fn test_admin_instance_ttl_extended_on_admin_ops() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     env.ledger().with_mut(|l| {
         l.sequence_number += 50_000;
@@ -291,7 +291,7 @@ fn test_admin_instance_ttl_extended_on_admin_ops() {
 #[test]
 fn test_treasury_instance_ttl_extended_on_transfer_admin() {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let new_admin = Address::generate(&env);
 
@@ -316,7 +316,7 @@ fn test_treasury_instance_ttl_extended_on_transfer_admin() {
 #[test]
 fn test_register_course_success() {
     let (env, contract_id, token_id, _admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let course_id = String::from_str(&env, "COURSE-TAILORING-001");
     client.register_course(
@@ -340,7 +340,7 @@ fn test_register_course_success() {
 #[test]
 fn test_register_course_custom_fee() {
     let (env, contract_id, token_id, _admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.register_course(
         &instructor,
@@ -362,7 +362,7 @@ fn test_register_course_custom_fee() {
 #[test]
 fn test_get_course_returns_none_for_nonexistent_id() {
     let (env, contract_id, _token_id, _admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let missing_id = String::from_str(&env, "COURSE-NOT-FOUND");
     assert!(client.get_course(&missing_id).is_none());
@@ -372,7 +372,7 @@ fn test_get_course_returns_none_for_nonexistent_id() {
 #[should_panic(expected = "Error(Contract, #13)")]
 fn test_register_duplicate_course() {
     let (env, contract_id, token_id, _admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let course_id = String::from_str(&env, "COURSE-DUP");
     client.register_course(
@@ -404,7 +404,7 @@ fn test_register_duplicate_course() {
 #[test]
 fn test_approve_course_success() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let course_id = String::from_str(&env, "COURSE-BAKING-001");
     client.register_course(
@@ -427,7 +427,7 @@ fn test_approve_course_success() {
 #[should_panic(expected = "Error(Contract, #2)")]
 fn test_approve_course_unauthorized() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let course_id = String::from_str(&env, "COURSE-HAIR-001");
     client.register_course(
@@ -451,7 +451,7 @@ fn test_approve_course_unauthorized() {
 #[should_panic(expected = "Error(Contract, #17)")]
 fn test_approve_already_active_course() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let course_id = String::from_str(&env, "COURSE-NAILS-001");
     client.register_course(
@@ -474,7 +474,7 @@ fn test_approve_already_active_course() {
 #[should_panic(expected = "Error(Contract, #34)")]
 fn test_approve_course_with_unapproved_token_fails() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Register the course while the token is still approved.
     let course_id = String::from_str(&env, "COURSE-UNAPP-001");
@@ -503,7 +503,7 @@ fn test_approve_course_with_unapproved_token_fails() {
 #[test]
 fn test_enroll_success_with_payment_split() {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
 
     let student = Address::generate(&env);
@@ -568,7 +568,7 @@ fn test_enroll_success_with_payment_split() {
 #[should_panic(expected = "Error(Contract, #34)")]
 fn test_enroll_rejects_before_enrollment_start_ledger() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -593,7 +593,7 @@ fn test_enroll_rejects_before_enrollment_start_ledger() {
 #[test]
 fn test_enroll_succeeds_at_enrollment_start_ledger() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -628,7 +628,7 @@ fn test_enroll_succeeds_at_enrollment_start_ledger() {
 #[test]
 fn test_enroll_succeeds_when_instructor_is_contract_address() {
     let (env, contract_id, token_id, admin, _sec_admin, treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
     let instructor_contract = env.register(NonReceivableInstructorContract, ());
     let instructor = instructor_contract.clone();
@@ -667,7 +667,7 @@ fn test_enroll_succeeds_when_instructor_is_contract_address() {
 #[test]
 fn test_enroll_uses_registered_course_fee_when_default_fee_changes() {
     let (env, contract_id, token_id, admin, _sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
 
     let student = Address::generate(&env);
@@ -716,7 +716,7 @@ fn test_enroll_uses_registered_course_fee_when_default_fee_changes() {
 #[test]
 fn test_enroll_fee_honors_registered_override_as_floor() {
     let (env, contract_id, token_id, admin, _sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
 
     let student = Address::generate(&env);
@@ -774,7 +774,7 @@ fn test_enroll_fee_honors_registered_override_as_floor() {
 #[test]
 fn test_batch_enroll_honors_registered_override_as_floor() {
     let (env, contract_id, token_id, admin, _sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
 
     let student = Address::generate(&env);
@@ -816,7 +816,7 @@ fn test_batch_enroll_honors_registered_override_as_floor() {
 #[test]
 fn test_re_enroll_honors_registered_override_as_floor() {
     let (env, contract_id, token_id, admin, _sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
 
     let student = Address::generate(&env);
@@ -865,7 +865,7 @@ fn test_re_enroll_honors_registered_override_as_floor() {
 #[test]
 fn test_enroll_zero_price_free_course() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
 
@@ -907,7 +907,7 @@ fn test_enroll_zero_price_free_course() {
 #[should_panic(expected = "Error(Contract, #25)")]
 fn test_enroll_fee_overflow() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Choose a price large enough that price * 100 would overflow i128.
     // register_course now enforces a sane price range, so we register with
@@ -954,7 +954,7 @@ fn test_enroll_fee_overflow() {
 #[should_panic(expected = "Error(Contract, #35)")]
 fn test_enroll_duplicate() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -978,7 +978,7 @@ fn test_enroll_duplicate() {
 #[should_panic(expected = "Error(Contract, #32)")]
 fn test_enroll_admin_rejected() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     token::StellarAssetClient::new(&env, &token_id).mint(&admin, &100_000_000_000);
 
@@ -999,7 +999,7 @@ fn test_enroll_admin_rejected() {
 #[test]
 fn test_enrollment_receipt_event_emitted_with_payment_breakdown() {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -1102,7 +1102,7 @@ fn test_enrollment_receipt_event_emitted_with_payment_breakdown() {
 #[should_panic(expected = "Error(Contract, #34)")]
 fn test_enroll_pending_course() {
     let (env, contract_id, token_id, _admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -1130,7 +1130,7 @@ fn test_enroll_pending_course() {
 #[should_panic(expected = "Error(Contract, #34)")]
 fn test_enroll_same_ledger_as_registration_rejected() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -1158,7 +1158,7 @@ fn test_enroll_same_ledger_as_registration_rejected() {
 #[should_panic(expected = "Error(Contract, #32)")]
 fn test_instructor_self_enrollment_rejected() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Fund instructor so they could pay if the guard were missing
     token::StellarAssetClient::new(&env, &token_id).mint(&instructor, &100_000_000_000);
@@ -1184,7 +1184,7 @@ fn test_instructor_self_enrollment_rejected() {
 #[test]
 fn test_is_enrolled_check() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -1213,7 +1213,7 @@ fn test_is_enrolled_check() {
 #[test]
 fn test_full_lifecycle_enroll_complete_certify() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -1277,7 +1277,7 @@ fn test_full_lifecycle_enroll_complete_certify() {
 #[test]
 fn test_certificate_issued_event_contains_full_issuance_details() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -1355,7 +1355,7 @@ fn test_certificate_issued_event_contains_full_issuance_details() {
 #[should_panic(expected = "Error(Contract, #39)")]
 fn test_certificate_requires_completion() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -1393,7 +1393,7 @@ fn test_certificate_requires_completion() {
 #[should_panic(expected = "Error(Contract, #41)")]
 fn test_issue_certificate_empty_course_title_rejected() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -1433,7 +1433,7 @@ fn test_issue_certificate_empty_course_title_rejected() {
 #[test]
 fn test_revoke_certificate() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -1496,7 +1496,7 @@ fn test_revoke_certificate() {
 #[test]
 fn test_event_certificate_revoked() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -1584,7 +1584,7 @@ fn test_event_certificate_revoked() {
 #[test]
 fn test_revoke_certificate_metadata_persisted() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -1646,7 +1646,7 @@ fn test_revoke_certificate_metadata_persisted() {
 #[test]
 fn test_reissue_certificate_after_issued_in_error_revocation() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -1720,7 +1720,7 @@ fn test_reissue_certificate_after_issued_in_error_revocation() {
 #[should_panic(expected = "Error(Contract, #42)")]
 fn test_reissue_blocked_after_non_error_revocation() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -1781,7 +1781,7 @@ fn test_reissue_blocked_after_non_error_revocation() {
 #[test]
 fn test_issue_certificate_with_instructor_attestation() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -1828,7 +1828,7 @@ fn test_issue_certificate_with_instructor_attestation() {
 #[test]
 fn test_issue_certificate_without_instructor_attestation() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -1876,7 +1876,7 @@ fn test_issue_certificate_without_instructor_attestation() {
 #[test]
 fn test_pause_and_unpause_course() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let course_id = String::from_str(&env, "COURSE-BAKING-001");
     register_and_approve_course(
@@ -1901,7 +1901,7 @@ fn test_pause_and_unpause_course() {
 #[test]
 fn test_moderator_can_pause_and_unpause_course() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let moderator = Address::generate(&env);
     let course_id = String::from_str(&env, "COURSE-MODERATOR-PAUSE");
 
@@ -1932,7 +1932,7 @@ fn test_moderator_can_pause_and_unpause_course() {
 #[should_panic(expected = "Error(Contract, #20)")]
 fn test_pause_course_double_pause_rejected() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let course_id = String::from_str(&env, "COURSE-DOUBLE-PAUSE");
     register_and_approve_course(
@@ -1957,7 +1957,7 @@ fn test_pause_course_double_pause_rejected() {
 #[test]
 fn test_update_platform_fee() {
     let (env, contract_id, _, admin, sec_admin, _, _) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     assert_eq!(client.get_platform_fee(&admin), 20);
     client.update_default_fee(&admin, &25u32);
@@ -1967,7 +1967,7 @@ fn test_update_platform_fee() {
 #[test]
 fn test_multiple_students_same_course() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -2005,7 +2005,7 @@ fn test_multiple_students_same_course() {
 #[test]
 fn test_instructor_stats_zero_for_unknown_instructor() {
     let (env, contract_id, _token_id, _admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let stranger = Address::generate(&env);
     let stats = client.get_instructor_stats(&stranger);
@@ -2019,7 +2019,7 @@ fn test_instructor_stats_zero_for_unknown_instructor() {
 #[test]
 fn test_instructor_stats_aggregate_across_courses() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let asset_client = token::StellarAssetClient::new(&env, &token_id);
     let course_a = String::from_str(&env, "COURSE-STATS-A");
@@ -2135,7 +2135,7 @@ fn test_instructor_stats_aggregate_across_courses() {
 #[test]
 fn test_instructor_stats_are_isolated_per_instructor() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let other_instructor = Address::generate(&env);
     let student = Address::generate(&env);
@@ -2188,7 +2188,7 @@ fn test_instructor_stats_are_isolated_per_instructor() {
 #[test]
 fn test_instructor_stats_track_re_enrollment() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -2233,7 +2233,7 @@ fn test_instructor_stats_track_re_enrollment() {
 #[test]
 fn test_instructor_stats_count_paid_and_free_enrollments_once() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let paid_student = Address::generate(&env);
     let free_student = Address::generate(&env);
     let batch_student = Address::generate(&env);
@@ -2272,7 +2272,7 @@ fn test_instructor_stats_count_paid_and_free_enrollments_once() {
 #[test]
 fn test_instructor_lifetime_earnings_are_token_scoped() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student_a = Address::generate(&env);
     let student_b = Address::generate(&env);
@@ -2396,7 +2396,7 @@ fn test_instructor_lifetime_earnings_are_token_scoped() {
 #[test]
 fn test_mark_completed_no_evidence_requires_student_auth() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -2434,7 +2434,7 @@ fn test_mark_completed_no_evidence_requires_student_auth() {
 #[test]
 fn test_mark_completed_with_evidence_does_not_require_student_auth() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -2479,7 +2479,7 @@ fn test_mark_completed_with_evidence_does_not_require_student_auth() {
 #[should_panic(expected = "Error(Contract, #39)")]
 fn test_mark_completed_rejects_mismatched_enrollment_course_id() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
 
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -2521,7 +2521,7 @@ fn test_mark_completed_rejects_mismatched_enrollment_course_id() {
 #[should_panic(expected = "Error(Contract, #23)")]
 fn test_archive_course_blocked_by_active_enrollment() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -2544,7 +2544,7 @@ fn test_archive_course_blocked_by_active_enrollment() {
 #[test]
 fn test_archive_course_with_refunds() {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student_a = Address::generate(&env);
     let student_b = Address::generate(&env);
 
@@ -2613,7 +2613,7 @@ fn test_archive_course_with_refunds() {
 #[test]
 fn test_archive_course_emits_refund_issued_per_student() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student_a = Address::generate(&env);
     let student_b = Address::generate(&env);
     let asset_client = token::StellarAssetClient::new(&env, &token_id);
@@ -2685,7 +2685,7 @@ fn test_archive_course_emits_refund_issued_per_student() {
 #[test]
 fn test_archive_course_incremental_refunds() {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     fund_refund_reserve_for_test(&env, &client, &token_id, 10_000_000_000);
 
     let mut students: std::vec::Vec<Address> = std::vec::Vec::new();
@@ -2748,7 +2748,7 @@ fn test_archive_course_incremental_refunds() {
 #[should_panic(expected = "Error(Contract, #24)")]
 fn test_archive_course_rejects_oversized_refund_list() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let price = 500_000_000;
     register_and_approve_course(
@@ -2765,7 +2765,7 @@ fn test_archive_course_rejects_oversized_refund_list() {
     client.pause_course(&admin, &course_id);
 
     let mut too_many = soroban_sdk::Vec::new(&env);
-    for _ in 0..(HamplardContract::MAX_STUDENTS_TO_REFUND + 1) {
+    for _ in 0..(StellarSkillsContract::MAX_STUDENTS_TO_REFUND + 1) {
         let s = Address::generate(&env);
         too_many.push_back(s);
     }
@@ -2777,7 +2777,7 @@ fn test_archive_course_rejects_oversized_refund_list() {
 #[test]
 fn test_enroll_insufficient_funds_rollback() {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
     let student = Address::generate(&env);
 
@@ -2832,7 +2832,7 @@ fn test_enroll_insufficient_funds_rollback() {
 #[test]
 fn test_treasury_update_delay() {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
     let student_1 = Address::generate(&env);
     let student_2 = Address::generate(&env);
@@ -2866,7 +2866,7 @@ fn test_treasury_update_delay() {
 
     // Advance ledger sequence by delay
     env.ledger().with_mut(|l| {
-        l.sequence_number += HamplardContract::TREASURY_UPDATE_DELAY_LEDGERS;
+        l.sequence_number += StellarSkillsContract::TREASURY_UPDATE_DELAY_LEDGERS;
     });
 
     // Enroll student_2 - fee should now go to the new treasury
@@ -2879,7 +2879,7 @@ fn test_treasury_update_delay() {
 #[should_panic(expected = "Error(Contract, #6)")]
 fn test_update_treasury_same_address_rejected() {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Try to update treasury to the same address
     client.update_treasury(&admin, &sec_admin, &treasury);
@@ -2888,7 +2888,7 @@ fn test_update_treasury_same_address_rejected() {
 #[test]
 fn test_update_treasury_rejects_overwriting_pending_update() {
     let (env, contract_id, _token_id, admin, sec_admin, treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let first = Address::generate(&env);
     let second = Address::generate(&env);
 
@@ -2909,7 +2909,7 @@ fn test_update_treasury_rejects_overwriting_pending_update() {
 #[test]
 fn test_update_treasury_allowed_after_cancel() {
     let (env, contract_id, _token_id, admin, sec_admin, treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let first = Address::generate(&env);
     let second = Address::generate(&env);
 
@@ -2925,13 +2925,13 @@ fn test_update_treasury_allowed_after_cancel() {
 #[test]
 fn test_update_treasury_applies_matured_update_before_scheduling_next() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let first = Address::generate(&env);
     let second = Address::generate(&env);
 
     client.update_treasury(&admin, &sec_admin, &first);
     env.ledger().with_mut(|l| {
-        l.sequence_number += HamplardContract::TREASURY_UPDATE_DELAY_LEDGERS;
+        l.sequence_number += StellarSkillsContract::TREASURY_UPDATE_DELAY_LEDGERS;
     });
 
     // The matured update is not lost: it becomes the treasury and the new
@@ -2949,7 +2949,7 @@ fn test_update_treasury_applies_matured_update_before_scheduling_next() {
 #[should_panic(expected = "Error(Contract, #11)")]
 fn test_register_course_id_too_long() {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let long_id = String::from_str(&env, &"A".repeat(257));
     client.register_course(
@@ -2967,7 +2967,7 @@ fn test_register_course_id_too_long() {
 #[test]
 fn test_register_course_id_at_max_length_succeeds() {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let max_id = String::from_str(&env, &"A".repeat(256));
     client.register_course(
@@ -2988,7 +2988,7 @@ fn test_register_course_id_at_max_length_succeeds() {
 #[should_panic(expected = "Error(Contract, #41)")]
 fn test_issue_certificate_title_too_long() {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -3027,7 +3027,7 @@ fn test_issue_certificate_title_too_long() {
 #[should_panic(expected = "Error(Contract, #41)")]
 fn test_issue_certificate_id_too_long() {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -3070,7 +3070,7 @@ fn test_issue_certificate_id_too_long() {
 #[should_panic(expected = "Error(Contract, #23)")]
 fn test_archive_active_course_rejected() {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -3090,7 +3090,7 @@ fn test_archive_active_course_rejected() {
 #[test]
 fn test_archive_pending_course_succeeds() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.register_course(
         &instructor,
@@ -3120,7 +3120,7 @@ fn test_archive_pending_course_succeeds() {
 #[test]
 fn test_archive_rejected_course_succeeds() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let course_id = String::from_str(&env, "COURSE-ARCHIVE-REJECTED");
 
     client.register_course(
@@ -3143,7 +3143,7 @@ fn test_archive_rejected_course_succeeds() {
 #[test]
 fn test_archive_paused_course_succeeds() {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -3207,7 +3207,7 @@ fn test_init_emits_initialized_event_once() {
     let treasury = Address::generate(&env);
 
     let contract_id = env.register(
-        HamplardContract,
+        StellarSkillsContract,
         (
             &admin, &sec_admin, &treasury, &20u32, &50u32, &1000u32, &17_280u32,
         ),
@@ -3253,7 +3253,7 @@ fn test_init_emits_initialized_event_once() {
 #[should_panic(expected = "Error(Contract, #34)")]
 fn test_register_course_with_non_whitelisted_token_fails() {
     let (env, contract_id, _, _, _, _, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // A real token contract (7 decimals) that was never whitelisted, so the
     // revert must come from the whitelist check and not the decimals check.
@@ -3279,7 +3279,7 @@ fn test_register_course_with_non_whitelisted_token_fails() {
 #[should_panic(expected = "Error(Contract, #34)")]
 fn test_register_course_unapproved_token_makes_no_external_call() {
     let (env, contract_id, _, _, _, _, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Not a contract at all. If register_course still called decimals() on it
     // first, the host would fail with a different error than the whitelist
@@ -3301,7 +3301,7 @@ fn test_register_course_unapproved_token_makes_no_external_call() {
 #[test]
 fn test_register_course_succeeds_once_token_whitelisted() {
     let (env, contract_id, _, admin, _, _, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let late_token_admin = Address::generate(&env);
     let late_token_id = env
@@ -3328,7 +3328,7 @@ fn test_register_course_succeeds_once_token_whitelisted() {
 #[should_panic]
 fn test_enroll_with_non_whitelisted_token_fails() {
     let (env, contract_id, token_id, admin, _, _, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // The course is registered and approved while its token is whitelisted.
     register_and_approve_course(
@@ -3358,7 +3358,7 @@ fn test_enroll_with_non_whitelisted_token_fails() {
 #[test]
 fn test_enroll_succeeds_after_token_removed_from_whitelist_is_re_added() {
     let (env, contract_id, token_id, admin, sec_admin, _, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -3389,7 +3389,7 @@ fn test_enroll_succeeds_after_token_removed_from_whitelist_is_re_added() {
 #[should_panic(expected = "Error(Contract, #42)")]
 fn test_certificate_id_collision_across_courses() {
     let (env, contract_id, token_id, admin, sec_admin, _, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -3464,7 +3464,7 @@ fn test_certificate_id_collision_across_courses() {
 #[test]
 fn test_two_step_admin_transfer_success() {
     let (env, contract_id, _, admin, sec_admin, _, _) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let new_admin = Address::generate(&env);
 
@@ -3484,7 +3484,7 @@ fn test_two_step_admin_transfer_success() {
 #[should_panic(expected = "Error(Contract, #4)")]
 fn test_accept_admin_without_proposal_fails() {
     let (env, contract_id, _, _, sec_admin, _, _) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let random = Address::generate(&env);
     // No transfer_admin() called — must panic
@@ -3496,7 +3496,7 @@ fn test_accept_admin_without_proposal_fails() {
 #[should_panic(expected = "Error(Contract, #4)")]
 fn test_accept_admin_wrong_address_fails() {
     let (env, contract_id, _, admin, sec_admin, _, _) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let new_admin = Address::generate(&env);
     let wrong_addr = Address::generate(&env);
@@ -3513,7 +3513,7 @@ fn test_accept_admin_wrong_address_fails() {
 #[should_panic(expected = "Error(Contract, #2)")]
 fn test_old_admin_loses_access_after_transfer_completes() {
     let (env, contract_id, _, admin, sec_admin, _, _) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let new_admin = Address::generate(&env);
 
@@ -3532,7 +3532,7 @@ fn test_old_admin_loses_access_after_transfer_completes() {
 #[test]
 fn test_old_admin_rejected_for_all_admin_only_functions_after_transfer() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Set up a course + enrollment + certificate + refund request so every
     // admin-only function has something valid to operate on.
@@ -3706,7 +3706,7 @@ fn test_old_admin_rejected_for_all_admin_only_functions_after_transfer() {
 #[test]
 fn test_admin_transferred_event_emitted_once_with_full_schema() {
     let (env, contract_id, _, admin, sec_admin, _, _) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let new_admin = Address::generate(&env);
     let new_sec = Address::generate(&env);
@@ -3750,7 +3750,7 @@ fn test_get_enrollment_returns_none_after_ttl_expiry() {
     // removing the persistent storage key (the runtime does not expire entries
     // in tests), which produces the same observable effect as a natural expiry.
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -3795,7 +3795,7 @@ fn test_get_enrollment_returns_none_after_ttl_expiry() {
 #[test]
 fn test_enrollment_persists_after_long_ledger_advance() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -3830,7 +3830,7 @@ fn test_enrollment_persists_after_long_ledger_advance() {
 #[test]
 fn test_enrollment_ttl_extended_on_write() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -3870,7 +3870,7 @@ fn test_enrollment_ttl_extended_on_write() {
 #[test]
 fn test_batch_enroll_success() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
@@ -3919,7 +3919,7 @@ fn test_batch_enroll_success() {
 #[should_panic(expected = "Error(Contract, #34)")]
 fn test_batch_enroll_fails_on_invalid_course() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
@@ -3960,7 +3960,7 @@ fn test_batch_enroll_fails_on_invalid_course() {
 #[should_panic(expected = "Error(Contract, #29)")]
 fn test_batch_enroll_rejects_duplicates() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
@@ -3986,14 +3986,14 @@ fn test_batch_enroll_rejects_duplicates() {
 #[test]
 fn test_batch_enroll_large_unique_batch_succeeds() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
 
     client.update_max_courses_limit(&admin, &100u32);
 
-    let batch_size = HamplardContract::MAX_BATCH_SIZE;
+    let batch_size = StellarSkillsContract::MAX_BATCH_SIZE;
     let mut course_ids = soroban_sdk::Vec::new(&env);
     for i in 0..batch_size {
         let course_id = format!("COURSE-BATCH-LINEAR-{}", i);
@@ -4021,14 +4021,14 @@ fn test_batch_enroll_large_unique_batch_succeeds() {
 #[should_panic(expected = "Error(Contract, #29)")]
 fn test_batch_enroll_rejects_duplicate_in_large_batch() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
 
     client.update_max_courses_limit(&admin, &100u32);
 
-    let unique_count = HamplardContract::MAX_BATCH_SIZE - 1;
+    let unique_count = StellarSkillsContract::MAX_BATCH_SIZE - 1;
     let mut course_ids = soroban_sdk::Vec::new(&env);
     for i in 0..unique_count {
         let course_id = format!("COURSE-BATCH-DUP-LARGE-{}", i);
@@ -4052,7 +4052,7 @@ fn test_batch_enroll_rejects_duplicate_in_large_batch() {
 #[test]
 fn test_batch_enroll_emits_event_for_each_enrollment() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
@@ -4163,7 +4163,7 @@ fn test_batch_enroll_emits_event_for_each_enrollment() {
 #[should_panic(expected = "Error(Contract, #2)")]
 fn test_mark_completed_unauthorized_includes_operation() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -4189,7 +4189,7 @@ fn test_mark_completed_unauthorized_includes_operation() {
 #[should_panic(expected = "Error(Contract, #2)")]
 fn test_pause_platform_unauthorized_includes_operation() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Instructor tries to pause platform — should panic with operation name
     client.pause_platform(&instructor);
@@ -4199,7 +4199,7 @@ fn test_pause_platform_unauthorized_includes_operation() {
 #[should_panic(expected = "Error(Contract, #30)")]
 fn test_pause_platform_rejects_double_pause() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.pause_platform(&admin);
     client.pause_platform(&admin);
@@ -4209,7 +4209,7 @@ fn test_pause_platform_rejects_double_pause() {
 #[should_panic(expected = "Error(Contract, #30)")]
 fn test_unpause_platform_rejects_double_unpause() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.unpause_platform(&admin);
 }
@@ -4223,26 +4223,26 @@ fn instance_ttl(env: &Env, contract_id: &Address) -> u32 {
 #[test]
 fn test_pause_platform_extends_instance_ttl() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     env.ledger().with_mut(|l| {
         l.sequence_number += 400_000;
     });
 
-    assert!(instance_ttl(&env, &contract_id) < HamplardContract::INSTANCE_TTL_THRESHOLD);
+    assert!(instance_ttl(&env, &contract_id) < StellarSkillsContract::INSTANCE_TTL_THRESHOLD);
 
     client.pause_platform(&admin);
 
     assert_eq!(
         instance_ttl(&env, &contract_id),
-        HamplardContract::INSTANCE_TTL_EXTEND_TO
+        StellarSkillsContract::INSTANCE_TTL_EXTEND_TO
     );
 }
 
 #[test]
 fn test_unpause_platform_extends_instance_ttl() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.pause_platform(&admin);
 
@@ -4250,13 +4250,13 @@ fn test_unpause_platform_extends_instance_ttl() {
         l.sequence_number += 400_000;
     });
 
-    assert!(instance_ttl(&env, &contract_id) < HamplardContract::INSTANCE_TTL_THRESHOLD);
+    assert!(instance_ttl(&env, &contract_id) < StellarSkillsContract::INSTANCE_TTL_THRESHOLD);
 
     client.unpause_platform(&admin);
 
     assert_eq!(
         instance_ttl(&env, &contract_id),
-        HamplardContract::INSTANCE_TTL_EXTEND_TO
+        StellarSkillsContract::INSTANCE_TTL_EXTEND_TO
     );
 }
 
@@ -4264,7 +4264,7 @@ fn test_unpause_platform_extends_instance_ttl() {
 #[should_panic(expected = "Error(Contract, #2)")]
 fn test_add_approved_token_unauthorized_includes_operation() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let new_token = Address::generate(&env);
 
@@ -4279,7 +4279,7 @@ fn test_add_approved_token_unauthorized_includes_operation() {
 #[test]
 fn test_is_token_approved_returns_true_after_add() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let new_token = env.register_stellar_asset_contract_v2(Address::generate(&env)).address();
     assert!(!client.is_token_approved(&new_token));
@@ -4291,7 +4291,7 @@ fn test_is_token_approved_returns_true_after_add() {
 #[test]
 fn test_is_token_approved_returns_false_after_remove() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let new_token = env.register_stellar_asset_contract_v2(Address::generate(&env)).address();
     client.add_approved_token(&admin, &new_token);
@@ -4304,7 +4304,7 @@ fn test_is_token_approved_returns_false_after_remove() {
 #[test]
 fn test_get_approved_tokens_reflects_add_and_remove() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // token_id was whitelisted by setup() — it should appear in the list
     let extra_token = env.register_stellar_asset_contract_v2(Address::generate(&env)).address();
@@ -4325,7 +4325,7 @@ fn test_get_approved_tokens_reflects_add_and_remove() {
 fn test_add_approved_token_idempotent() {
     // Adding the same token twice must not create duplicate list entries.
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let new_token = env.register_stellar_asset_contract_v2(Address::generate(&env)).address();
     client.add_approved_token(&admin, &new_token);
@@ -4340,7 +4340,7 @@ fn test_add_approved_token_idempotent() {
 #[should_panic(expected = "unauthorized: get_approved_tokens")]
 fn test_get_approved_tokens_unauthorized() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Non-admin should not be able to enumerate the whitelist
     client.get_approved_tokens(&instructor);
@@ -4350,7 +4350,7 @@ fn test_get_approved_tokens_unauthorized() {
 #[should_panic(expected = "Error(Contract, #2)")]
 fn test_revoke_certificate_unauthorized_includes_operation() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -4396,7 +4396,7 @@ fn test_revoke_certificate_unauthorized_includes_operation() {
 #[test]
 fn test_instructor_earnings_accumulate_and_withdraw() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
 
     let student = Address::generate(&env);
@@ -4432,7 +4432,7 @@ fn test_instructor_earnings_accumulate_and_withdraw() {
 #[should_panic(expected = "Error(Contract, #40)")]
 fn test_withdraw_earnings_zero_amount_panics() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     enroll_one(
         &env,
         &client,
@@ -4448,7 +4448,7 @@ fn test_withdraw_earnings_zero_amount_panics() {
 #[test]
 fn test_withdraw_earnings_zero_amount_leaves_balance_intact() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
     let share = enroll_one(
         &env,
@@ -4471,7 +4471,7 @@ fn test_withdraw_earnings_zero_amount_leaves_balance_intact() {
 #[test]
 fn test_multiple_enrollments_aggregate_earnings() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let price: i128 = 500_000_000;
     register_and_approve_course(
@@ -4503,7 +4503,7 @@ fn test_multiple_enrollments_aggregate_earnings() {
 #[should_panic(expected = "Error(Contract, #40)")]
 fn test_unauthorized_instructor_withdraw_fails() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -4530,7 +4530,7 @@ fn test_unauthorized_instructor_withdraw_fails() {
 #[test]
 fn test_double_withdrawal_prevented() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
 
     let student = Address::generate(&env);
@@ -4562,7 +4562,7 @@ fn test_double_withdrawal_prevented() {
 #[test]
 fn test_zero_balance_withdrawal_is_safe() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     assert_eq!(client.get_instructor_earnings(&instructor, &token_id), 0);
     client.withdraw_all_earnings(&instructor, &token_id, &None);
@@ -4571,7 +4571,7 @@ fn test_zero_balance_withdrawal_is_safe() {
 
 fn enroll_one(
     env: &Env,
-    client: &HamplardContractClient,
+    client: &StellarSkillsContractClient,
     token_id: &Address,
     admin: &Address,
     instructor: &Address,
@@ -4595,7 +4595,7 @@ fn enroll_one(
 #[test]
 fn test_withdraw_earnings_to_custom_destination() {
     let (env, contract_id, token_id, admin, _s, _t, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
     let share = enroll_one(
         &env,
@@ -4617,7 +4617,7 @@ fn test_withdraw_earnings_to_custom_destination() {
 #[test]
 fn test_withdraw_earnings_partial_to_custom_destination() {
     let (env, contract_id, token_id, admin, _s, _t, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
     let share = enroll_one(
         &env,
@@ -4641,7 +4641,7 @@ fn test_withdraw_earnings_partial_to_custom_destination() {
 #[test]
 fn test_withdraw_earnings_none_defaults_to_instructor() {
     let (env, contract_id, token_id, admin, _s, _t, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
     let share = enroll_one(
         &env,
@@ -4659,7 +4659,7 @@ fn test_withdraw_earnings_none_defaults_to_instructor() {
 #[test]
 fn test_withdraw_earnings_event_includes_destination() {
     let (env, contract_id, token_id, admin, _s, _t, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let share = enroll_one(
         &env,
         &client,
@@ -4699,7 +4699,7 @@ fn test_withdraw_earnings_event_includes_destination() {
 #[test]
 fn test_withdraw_earnings_event_partial_includes_remaining_balance() {
     let (env, contract_id, token_id, admin, _s, _t, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let share = enroll_one(
         &env,
         &client,
@@ -4740,7 +4740,7 @@ fn test_withdraw_earnings_event_partial_includes_remaining_balance() {
 #[test]
 fn test_withdraw_earnings_only_instructor_auth_required() {
     let (env, contract_id, token_id, admin, _s, _t, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let share = enroll_one(
         &env,
         &client,
@@ -4772,7 +4772,7 @@ fn test_withdraw_earnings_only_instructor_auth_required() {
 #[test]
 fn test_withdraw_earnings_destination_auth_is_not_enough() {
     let (env, contract_id, token_id, admin, _s, _t, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     enroll_one(
         &env,
         &client,
@@ -4806,7 +4806,7 @@ fn test_withdraw_earnings_destination_auth_is_not_enough() {
 #[should_panic(expected = "Error(Contract, #40)")]
 fn test_withdraw_earnings_rejects_contract_as_destination() {
     let (env, contract_id, token_id, admin, _s, _t, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     enroll_one(
         &env,
         &client,
@@ -4823,7 +4823,7 @@ fn test_withdraw_earnings_rejects_contract_as_destination() {
 #[should_panic(expected = "Error(Contract, #15)")]
 fn test_registration_limit_enforced() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Default setup uses max=50, lower it to 2 for this test
     client.update_max_courses_limit(&admin, &2u32);
@@ -4866,7 +4866,7 @@ fn test_registration_limit_enforced() {
 #[test]
 fn test_admin_can_raise_limit() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Lower limit to 1
     client.update_max_courses_limit(&admin, &1u32);
@@ -4906,7 +4906,7 @@ fn test_admin_can_raise_limit() {
 #[test]
 fn test_different_instructors_have_independent_limits() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Lower limit to 1
     client.update_max_courses_limit(&admin, &1u32);
@@ -4944,7 +4944,7 @@ fn test_different_instructors_have_independent_limits() {
 #[test]
 fn test_pending_course_limit_is_independent_of_total_limit() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.update_max_courses_limit(&admin, &10u32);
     client.update_max_pending_limit(&admin, &1u32);
@@ -4993,14 +4993,14 @@ fn test_pending_course_limit_is_independent_of_total_limit() {
 #[should_panic]
 fn test_update_max_pending_limit_rejects_zero() {
     let (env, contract_id, _, admin, _, _, _) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     client.update_max_pending_limit(&admin, &0u32);
 }
 
 #[test]
 fn test_get_max_courses_limit_returns_configured_value() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // setup() passes 50 as the max
     assert_eq!(client.get_max_courses_limit(), 50u32);
@@ -5012,7 +5012,7 @@ fn test_get_max_courses_limit_returns_configured_value() {
 #[test]
 fn test_course_count_increments_correctly() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     assert_eq!(client.get_instructor_course_count(&instructor), 0u32);
 
@@ -5044,7 +5044,7 @@ fn test_course_count_increments_correctly() {
 #[test]
 fn test_verify_certificate_returns_true_for_valid_cert() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -5086,7 +5086,7 @@ fn test_verify_certificate_returns_true_for_valid_cert() {
 #[test]
 fn test_verify_certificate_returns_false_for_revoked_cert() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -5145,7 +5145,7 @@ fn test_verify_certificate_returns_false_for_revoked_cert() {
 #[test]
 fn test_verify_certificate_returns_false_for_nonexistent_cert() {
     let (env, contract_id, _token_id, _admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Certificate that was never issued must return false, not panic
     assert!(!client.verify_certificate(&String::from_str(&env, "CERT-DOES-NOT-EXIST")));
@@ -5154,7 +5154,7 @@ fn test_verify_certificate_returns_false_for_nonexistent_cert() {
 #[test]
 fn test_verify_certificate_false_does_not_mutate_state() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -5211,7 +5211,7 @@ fn test_verify_certificate_false_does_not_mutate_state() {
 #[test]
 fn test_get_certificate_status_not_found() {
     let (env, contract_id, _token_id, _admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let missing_id = String::from_str(&env, "CERT-STATUS-MISSING");
     assert_eq!(
@@ -5224,7 +5224,7 @@ fn test_get_certificate_status_not_found() {
 #[test]
 fn test_get_certificate_status_valid_and_revoked() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -5293,7 +5293,7 @@ fn test_get_certificate_status_valid_and_revoked() {
 #[test]
 fn test_get_certificate_status_expired() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -5351,7 +5351,7 @@ fn test_get_certificate_status_expired() {
 #[test]
 fn test_get_certificate_status_expired_before_pending_revocation() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -5415,7 +5415,7 @@ fn test_get_certificate_status_expired_before_pending_revocation() {
 #[test]
 fn test_enroll_at_capacity_succeeds() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Register with max_capacity = 1
     client.register_course(
@@ -5453,7 +5453,7 @@ fn test_enroll_at_capacity_succeeds() {
 #[should_panic(expected = "Error(Contract, #34)")]
 fn test_enroll_beyond_capacity_rejected() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Register with max_capacity = 1
     client.register_course(
@@ -5484,7 +5484,7 @@ fn test_enroll_beyond_capacity_rejected() {
 #[test]
 fn test_refund_releases_capacity_for_new_student() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -5524,7 +5524,7 @@ fn test_refund_releases_capacity_for_new_student() {
 #[test]
 fn test_enroll_unlimited_capacity() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Register with no capacity limit (None)
     client.register_course(
@@ -5560,7 +5560,7 @@ fn test_enroll_unlimited_capacity() {
 #[should_panic(expected = "Error(Contract, #34)")]
 fn test_batch_enroll_respects_capacity() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Course A: unlimited
     client.register_course(
@@ -5614,7 +5614,7 @@ fn test_batch_enroll_respects_capacity() {
 #[should_panic(expected = "Error(Contract, #28)")]
 fn test_batch_enroll_rejects_oversized_batch() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
@@ -5649,7 +5649,7 @@ fn test_batch_enroll_rejects_oversized_batch() {
 #[should_panic(expected = "Error(Contract, #25)")]
 fn test_enroll_total_earned_overflow() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -5680,7 +5680,7 @@ fn test_enroll_total_earned_overflow() {
 #[should_panic(expected = "Error(Contract, #16)")]
 fn test_course_approval_time_lock_premature_panics() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Set minimum review delay to 10 ledgers
     client.update_min_review_delay(&admin, &10u32);
@@ -5705,7 +5705,7 @@ fn test_course_approval_time_lock_premature_panics() {
 #[should_panic(expected = "Error(Contract, #17)")]
 fn test_approve_active_course_with_unelapsed_review_delay_panics_not_pending() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let course_id = String::from_str(&env, "COURSE-ACTIVE-DELAY");
     client.register_course(
@@ -5729,7 +5729,7 @@ fn test_approve_active_course_with_unelapsed_review_delay_panics_not_pending() {
 #[should_panic(expected = "Error(Contract, #17)")]
 fn test_approve_rejected_course_with_unelapsed_review_delay_panics_not_pending() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.update_min_review_delay(&admin, &10u32);
 
@@ -5753,7 +5753,7 @@ fn test_approve_rejected_course_with_unelapsed_review_delay_panics_not_pending()
 #[test]
 fn test_course_approval_time_lock_success() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Set minimum review delay to 10 ledgers
     client.update_min_review_delay(&admin, &10u32);
@@ -5785,7 +5785,7 @@ fn test_course_approval_time_lock_success() {
 #[should_panic]
 fn test_register_course_invalid_token() {
     let (env, contract_id, _, _, _, _, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let random_eoa = Address::generate(&env);
 
     client.register_course(
@@ -5806,7 +5806,7 @@ fn test_register_course_invalid_token() {
 #[test]
 fn test_get_enrollment_authorized_access() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -5843,7 +5843,7 @@ fn test_get_enrollment_authorized_access() {
 #[should_panic(expected = "Error(Contract, #2)")]
 fn test_get_enrollment_unauthorized_access() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     let random_user = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -5872,7 +5872,7 @@ fn test_get_enrollment_unauthorized_access() {
 #[should_panic(expected = "Error(Contract, #14)")]
 fn test_archive_then_reregister_fails() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -5912,7 +5912,7 @@ fn test_archive_then_reregister_fails() {
 #[should_panic(expected = "Error(Contract, #39)")]
 fn test_concurrent_completion() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -5951,7 +5951,7 @@ fn test_concurrent_completion() {
 #[should_panic(expected = "Error(Contract, #12)")]
 fn test_register_course_price_too_low_rejected() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // 50 stroops — clearly a whole-dollar-unit mistake, not real stroops
     client.register_course(
@@ -5970,7 +5970,7 @@ fn test_register_course_price_too_low_rejected() {
 #[should_panic(expected = "Error(Contract, #12)")]
 fn test_register_course_price_too_high_rejected() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Absurdly large — an extra few zeros beyond any sane course price
     client.register_course(
@@ -5988,7 +5988,7 @@ fn test_register_course_price_too_high_rejected() {
 #[test]
 fn test_register_course_price_zero_still_allowed() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let course_id = String::from_str(&env, "COURSE-PRICE-FREE");
     client.register_course(
@@ -6009,7 +6009,7 @@ fn test_register_course_price_zero_still_allowed() {
 #[test]
 fn test_register_course_price_at_range_boundaries_succeeds() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let min_course_id = String::from_str(&env, "COURSE-PRICE-MIN");
     client.register_course(
@@ -6048,7 +6048,7 @@ fn test_register_course_price_at_range_boundaries_succeeds() {
 #[test]
 fn test_course_created_at_ledger_is_accurate() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Advance ledger
     env.ledger().with_mut(|l| {
@@ -6074,7 +6074,7 @@ fn test_course_created_at_ledger_is_accurate() {
 #[test]
 fn test_course_last_updated_ledger_tracks_modifications() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     env.ledger().with_mut(|l| {
         l.sequence_number = 12000;
@@ -6112,7 +6112,7 @@ fn test_course_last_updated_ledger_tracks_modifications() {
 #[test]
 fn test_course_certificate_id_collision_verification() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -6170,7 +6170,7 @@ fn test_course_certificate_id_collision_verification() {
 #[should_panic(expected = "Error(Contract, #4)")]
 fn test_transfer_admin_rejects_identical_addresses() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Proposing the exact current admin & secondary admin should panic
     client.transfer_admin(&admin, &sec_admin, &admin, &sec_admin);
@@ -6180,7 +6180,7 @@ fn test_transfer_admin_rejects_identical_addresses() {
 #[should_panic(expected = "Error(Contract, #4)")]
 fn test_transfer_admin_rejects_same_new_admin_and_secondary() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let new_admin = Address::generate(&env);
     // Setting both admin and secondary admin to the same address should panic
@@ -6191,7 +6191,7 @@ fn test_transfer_admin_rejects_same_new_admin_and_secondary() {
 #[should_panic(expected = "Error(Contract, #4)")]
 fn test_transfer_admin_rejects_treasury_as_new_admin() {
     let (env, contract_id, _token_id, admin, sec_admin, treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let new_sec = Address::generate(&env);
     client.transfer_admin(&admin, &sec_admin, &treasury, &new_sec);
@@ -6201,7 +6201,7 @@ fn test_transfer_admin_rejects_treasury_as_new_admin() {
 #[should_panic(expected = "Error(Contract, #4)")]
 fn test_transfer_admin_rejects_treasury_as_new_secondary_admin() {
     let (env, contract_id, _token_id, admin, sec_admin, treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let new_admin = Address::generate(&env);
     client.transfer_admin(&admin, &sec_admin, &new_admin, &treasury);
@@ -6211,7 +6211,7 @@ fn test_transfer_admin_rejects_treasury_as_new_secondary_admin() {
 #[should_panic(expected = "Error(Contract, #4)")]
 fn test_transfer_admin_rejects_contract_address_as_new_admin() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let new_sec = Address::generate(&env);
     client.transfer_admin(&admin, &sec_admin, &contract_id, &new_sec);
@@ -6221,7 +6221,7 @@ fn test_transfer_admin_rejects_contract_address_as_new_admin() {
 #[should_panic(expected = "Error(Contract, #4)")]
 fn test_transfer_admin_rejects_contract_address_as_new_secondary_admin() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let new_admin = Address::generate(&env);
     client.transfer_admin(&admin, &sec_admin, &new_admin, &contract_id);
@@ -6230,7 +6230,7 @@ fn test_transfer_admin_rejects_contract_address_as_new_secondary_admin() {
 #[test]
 fn test_certificate_expiry_behavior() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -6281,7 +6281,7 @@ fn test_certificate_expiry_behavior() {
 #[should_panic(expected = "Error(Contract, #41)")]
 fn test_issue_certificate_past_expiry_panics() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -6320,7 +6320,7 @@ fn test_issue_certificate_past_expiry_panics() {
 #[should_panic(expected = "Error(Contract, #41)")]
 fn test_issue_certificate_current_ledger_expiry_panics() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -6358,7 +6358,7 @@ fn test_issue_certificate_current_ledger_expiry_panics() {
 #[test]
 fn test_freeze_instructor_lifecycle() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Assert initially not frozen
     assert!(!client.is_instructor_frozen(&instructor));
@@ -6381,7 +6381,7 @@ fn test_freeze_instructor_lifecycle() {
 #[test]
 fn test_unfreeze_restores_only_courses_paused_by_freeze() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let auto_paused_id = String::from_str(&env, "COURSE-FREEZE-AUTO-PAUSED");
     let manually_paused_id = String::from_str(&env, "COURSE-FREEZE-MANUAL-PAUSED");
 
@@ -6429,7 +6429,7 @@ fn test_unfreeze_restores_only_courses_paused_by_freeze() {
 #[test]
 fn test_student_blocklist_lifecycle() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
 
     assert!(!client.is_student_blocked(&student));
@@ -6451,7 +6451,7 @@ fn test_student_blocklist_lifecycle() {
 #[should_panic(expected = "moderation reason cannot be empty")]
 fn test_freeze_instructor_rejects_empty_reason() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.freeze_instructor(&admin, &instructor, &String::from_str(&env, ""));
 }
@@ -6460,7 +6460,7 @@ fn test_freeze_instructor_rejects_empty_reason() {
 #[should_panic(expected = "moderation reason cannot be empty")]
 fn test_block_student_rejects_empty_reason() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
 
     client.block_student(&admin, &student, &String::from_str(&env, ""));
@@ -6470,8 +6470,8 @@ fn test_block_student_rejects_empty_reason() {
 #[should_panic(expected = "moderation reason exceeds maximum length")]
 fn test_freeze_instructor_reason_length_is_bounded() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
-    let long_reason = "x".repeat((HamplardContract::MAX_MODERATION_REASON_LEN + 1) as usize);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
+    let long_reason = "x".repeat((StellarSkillsContract::MAX_MODERATION_REASON_LEN + 1) as usize);
 
     client.freeze_instructor(&admin, &instructor, &String::from_str(&env, &long_reason));
 }
@@ -6480,9 +6480,9 @@ fn test_freeze_instructor_reason_length_is_bounded() {
 #[should_panic(expected = "moderation reason exceeds maximum length")]
 fn test_block_student_reason_length_is_bounded() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
-    let long_reason = "x".repeat((HamplardContract::MAX_MODERATION_REASON_LEN + 1) as usize);
+    let long_reason = "x".repeat((StellarSkillsContract::MAX_MODERATION_REASON_LEN + 1) as usize);
 
     client.block_student(&admin, &student, &String::from_str(&env, &long_reason));
 }
@@ -6490,7 +6490,7 @@ fn test_block_student_reason_length_is_bounded() {
 #[test]
 fn test_block_student_event_includes_reason() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     let reason = String::from_str(&env, "chargeback abuse");
 
@@ -6509,7 +6509,7 @@ fn test_block_student_event_includes_reason() {
 #[should_panic(expected = "Error(Contract, #31)")]
 fn test_block_student_already_blocked_panics() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
 
     client.block_student(&admin, &student, &String::from_str(&env, "test reason"));
@@ -6523,7 +6523,7 @@ fn test_block_student_already_blocked_panics() {
 #[should_panic(expected = "Error(Contract, #31)")]
 fn test_unblock_student_not_blocked_panics() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
 
     assert!(!client.is_student_blocked(&student));
@@ -6536,7 +6536,7 @@ fn test_unblock_student_not_blocked_panics() {
 #[should_panic(expected = "Error(Contract, #9)")]
 fn test_freeze_instructor_already_frozen_panics() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.freeze_instructor(&admin, &instructor, &String::from_str(&env, "test reason"));
     assert!(client.is_instructor_frozen(&instructor));
@@ -6549,7 +6549,7 @@ fn test_freeze_instructor_already_frozen_panics() {
 #[should_panic(expected = "Error(Contract, #9)")]
 fn test_unfreeze_instructor_not_frozen_panics() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     assert!(!client.is_instructor_frozen(&instructor));
 
@@ -6561,7 +6561,7 @@ fn test_unfreeze_instructor_not_frozen_panics() {
 #[should_panic(expected = "Error(Contract, #31)")]
 fn test_blocked_student_cannot_enroll() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
 
     register_and_approve_course(
@@ -6586,7 +6586,7 @@ fn test_blocked_student_cannot_enroll() {
 #[should_panic(expected = "Error(Contract, #8)")]
 fn test_frozen_instructor_cannot_register_course() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.freeze_instructor(&admin, &instructor, &String::from_str(&env, "test reason"));
 
@@ -6608,7 +6608,7 @@ fn test_frozen_instructor_cannot_register_course() {
 #[should_panic(expected = "Error(Contract, #8)")]
 fn test_approve_course_frozen_instructor_panics() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Register a course BEFORE freezing the instructor so the course reaches
     // Pending status successfully.
@@ -6638,7 +6638,7 @@ fn test_approve_course_frozen_instructor_panics() {
 #[test]
 fn test_refund_lifecycle() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     fund_refund_reserve_for_test(&env, &client, &token_id, 10_000_000_000);
 
     let student = Address::generate(&env);
@@ -6687,7 +6687,7 @@ fn test_refund_lifecycle() {
 #[should_panic(expected = "Error(Contract, #45)")]
 fn test_refund_request_outside_window_fails() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -6718,7 +6718,7 @@ fn test_refund_request_outside_window_fails() {
 #[test]
 fn test_refund_rejection() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -6749,7 +6749,7 @@ fn test_refund_rejection() {
 #[should_panic(expected = "Error(Contract, #8)")]
 fn test_frozen_instructor_enrollment_blocked() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -6782,7 +6782,7 @@ fn test_frozen_instructor_enrollment_blocked() {
 #[test]
 fn test_has_completed_distinguishes_absent_enrollment_from_incomplete() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -6823,7 +6823,7 @@ fn test_has_completed_distinguishes_absent_enrollment_from_incomplete() {
 #[should_panic(expected = "Error(Contract, #34)")]
 fn test_re_enroll_rejected_when_platform_enrollment_cap_reached() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -6861,7 +6861,7 @@ fn test_re_enroll_rejected_when_platform_enrollment_cap_reached() {
 #[should_panic(expected = "prerequisite course not completed")]
 fn test_re_enroll_revalidates_prerequisite_certificate() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -6936,7 +6936,7 @@ fn test_re_enroll_revalidates_prerequisite_certificate() {
 #[test]
 fn test_re_enroll_still_succeeds_when_guards_pass() {
     let (env, contract_id, token_id, admin, _sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
 
     let student = Address::generate(&env);
@@ -6980,7 +6980,7 @@ fn test_re_enroll_still_succeeds_when_guards_pass() {
 #[test]
 fn test_re_enroll_after_completion_succeeds() {
     let (env, contract_id, token_id, admin, _sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
@@ -7033,7 +7033,7 @@ fn test_re_enroll_after_completion_succeeds() {
 #[test]
 fn test_re_enroll_archives_original_completion_and_certificate() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
@@ -7124,7 +7124,7 @@ fn last_event_val(env: &Env, contract_id: &Address, name: &str) -> Val {
 #[test]
 fn test_events_emitted_for_admin_operations() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -7359,7 +7359,7 @@ fn test_events_emitted_for_admin_operations() {
 #[should_panic(expected = "Error(Contract, #39)")]
 fn test_re_enroll_without_prior_enrollment_fails() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     register_and_approve_course(
@@ -7381,7 +7381,7 @@ fn test_re_enroll_without_prior_enrollment_fails() {
 #[should_panic(expected = "Error(Contract, #39)")]
 fn test_re_enroll_before_completion_fails() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
@@ -7405,7 +7405,7 @@ fn test_re_enroll_before_completion_fails() {
 #[test]
 fn test_re_enroll_multiple_times_accumulates_history() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
@@ -7463,7 +7463,7 @@ fn test_re_enroll_multiple_times_accumulates_history() {
 #[should_panic(expected = "Error(Contract, #2)")]
 fn test_get_enrollment_history_unauthorized_access() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     let random_user = Address::generate(&env);
@@ -7500,7 +7500,7 @@ fn test_get_enrollment_history_unauthorized_access() {
 #[test]
 fn test_get_enrollment_student_succeeds_without_course_entry() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -7533,7 +7533,7 @@ fn test_get_enrollment_student_succeeds_without_course_entry() {
 #[test]
 fn test_get_enrollment_admin_succeeds_without_course_entry() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
 
@@ -7574,7 +7574,7 @@ fn test_get_enrollment_admin_succeeds_without_course_entry() {
 #[test]
 fn test_multi_sig_admin_events_record_both_actors() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // transfer_admin (admin_proposed) — multi-sig proposal
     let new_admin = Address::generate(&env);
@@ -7649,7 +7649,7 @@ fn test_multi_sig_admin_events_record_both_actors() {
 #[test]
 fn test_process_refund_event_includes_admin() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     fund_refund_reserve_for_test(&env, &client, &token_id, 10_000_000_000);
 
     let student = Address::generate(&env);
@@ -7698,7 +7698,7 @@ fn test_process_refund_event_includes_admin() {
 #[test]
 fn test_process_refund_emits_refund_issued_with_split() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -7742,7 +7742,7 @@ fn test_process_refund_emits_refund_issued_with_split() {
 #[test]
 fn test_approve_course_event_details() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.register_course(
         &instructor,
@@ -7780,7 +7780,7 @@ fn test_approve_course_event_details() {
 #[test]
 fn test_get_certificate_authorized_roles() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -7833,7 +7833,7 @@ fn test_get_certificate_authorized_roles() {
 #[should_panic(expected = "Error(Contract, #2)")]
 fn test_get_certificate_unauthorized_third_party_fails() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -7890,7 +7890,7 @@ fn test_get_certificate_unauthorized_third_party_fails() {
 #[should_panic]
 fn test_certificate_student_b_without_enrollment_panics() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student_a = Address::generate(&env);
     let student_b = Address::generate(&env);
@@ -7935,7 +7935,7 @@ fn test_certificate_student_b_without_enrollment_panics() {
 #[test]
 fn test_certificate_student_matches_enrollment() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student_a = Address::generate(&env);
     let student_b = Address::generate(&env);
@@ -7988,7 +7988,7 @@ fn test_certificate_student_matches_enrollment() {
 #[test]
 fn test_get_courses_by_instructor_accurate_after_registration_pause_and_archival() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // A second instructor's courses must not leak into the first instructor's list.
     let other_instructor = Address::generate(&env);
@@ -8064,7 +8064,7 @@ fn test_get_courses_by_instructor_accurate_after_registration_pause_and_archival
 #[test]
 fn test_get_courses_by_instructor_empty_for_unknown_instructor() {
     let (env, contract_id, _token_id, _admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let unknown = Address::generate(&env);
     let list = client.get_courses_by_instructor(&unknown);
@@ -8079,7 +8079,7 @@ fn test_get_courses_by_instructor_empty_for_unknown_instructor() {
 #[should_panic(expected = "Error(Contract, #39)")]
 fn test_mark_completed_before_min_duration_fails() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.update_min_completion_ledgers(&admin, &50u32);
 
@@ -8112,7 +8112,7 @@ fn test_mark_completed_before_min_duration_fails() {
 #[test]
 fn test_mark_completed_after_min_duration_succeeds() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.update_min_completion_ledgers(&admin, &50u32);
 
@@ -8149,13 +8149,13 @@ fn test_mark_completed_after_min_duration_succeeds() {
 #[test]
 fn test_update_min_completion_ledgers_accepts_maximum() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
-    client.update_min_completion_ledgers(&admin, &HamplardContract::MAX_MIN_COMPLETION_LEDGERS);
+    client.update_min_completion_ledgers(&admin, &StellarSkillsContract::MAX_MIN_COMPLETION_LEDGERS);
 
     assert_eq!(
         client.get_min_completion_ledgers(),
-        HamplardContract::MAX_MIN_COMPLETION_LEDGERS
+        StellarSkillsContract::MAX_MIN_COMPLETION_LEDGERS
     );
 }
 
@@ -8163,10 +8163,10 @@ fn test_update_min_completion_ledgers_accepts_maximum() {
 #[should_panic(expected = "exceeds maximum allowed")]
 fn test_update_min_completion_ledgers_rejects_extreme_value() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client
-        .update_min_completion_ledgers(&admin, &(HamplardContract::MAX_MIN_COMPLETION_LEDGERS + 1));
+        .update_min_completion_ledgers(&admin, &(StellarSkillsContract::MAX_MIN_COMPLETION_LEDGERS + 1));
 }
 
 #[test]
@@ -8174,7 +8174,7 @@ fn test_mark_completed_default_zero_delay_allows_immediate_completion() {
     // No update_min_completion_ledgers() call — default is 0, matching
     // today's behavior for courses registered before this feature existed.
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
@@ -8209,7 +8209,7 @@ fn test_mark_completed_default_zero_delay_allows_immediate_completion() {
 #[should_panic(expected = "Error(Contract, #34)")]
 fn test_enroll_rejected_for_just_paused_course() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
@@ -8241,7 +8241,7 @@ fn test_enroll_rejected_for_just_paused_course() {
 #[should_panic(expected = "Error(Contract, #41)")]
 fn test_issue_certificate_empty_id_rejected() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -8284,7 +8284,7 @@ fn test_issue_certificate_empty_id_rejected() {
 #[should_panic(expected = "Error(Contract, #44)")]
 fn test_revoke_certificate_double_revocation_rejected() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -8336,7 +8336,7 @@ fn test_revoke_certificate_double_revocation_rejected() {
 #[test]
 fn test_revoke_certificate_metadata_unchanged_after_rejected_double_revoke() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -8400,7 +8400,7 @@ fn test_revoke_certificate_metadata_unchanged_after_rejected_double_revoke() {
 #[should_panic(expected = "Error(Contract, #42)")]
 fn test_revoke_certificate_id_cannot_be_reused_to_unrevoke() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student_a = Address::generate(&env);
     let student_b = Address::generate(&env);
@@ -8478,7 +8478,7 @@ fn test_revoke_certificate_id_cannot_be_reused_to_unrevoke() {
 #[should_panic(expected = "Error(Contract, #4)")]
 fn test_transfer_admin_same_address_rejected() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Attempt to transfer admin to the exact same pair — must panic
     client.transfer_admin(&admin, &sec_admin, &admin, &sec_admin);
@@ -8490,7 +8490,7 @@ fn test_transfer_admin_same_address_rejected() {
 #[should_panic(expected = "Error(Contract, #39)")]
 fn test_mark_completed_panics_when_enrollment_expired() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -8530,7 +8530,7 @@ fn test_mark_completed_panics_when_enrollment_expired() {
 #[test]
 fn test_has_completed_returns_false_when_enrollment_expired() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -8568,7 +8568,7 @@ fn test_has_completed_returns_false_when_enrollment_expired() {
 #[test]
 fn test_has_completed_returns_true_when_completed_before_expiry() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -8608,7 +8608,7 @@ fn test_has_completed_returns_true_when_completed_before_expiry() {
 #[test]
 fn test_enrollment_expiry_none_allows_completion_at_any_time() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -8647,7 +8647,7 @@ fn test_enrollment_expiry_none_allows_completion_at_any_time() {
 #[test]
 fn test_set_enrollment_expiry_does_not_apply_retroactively() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student_before = Address::generate(&env);
     let student_after = Address::generate(&env);
@@ -8703,7 +8703,7 @@ fn test_set_enrollment_expiry_does_not_apply_retroactively() {
 #[test]
 fn test_expire_enrollment_releases_active_counters_and_emits_event() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -8752,7 +8752,7 @@ fn test_expire_enrollment_releases_active_counters_and_emits_event() {
 #[should_panic(expected = "enrollment has not expired")]
 fn test_expire_enrollment_before_expiry_rejected() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -8776,7 +8776,7 @@ fn test_expire_enrollment_before_expiry_rejected() {
 #[should_panic(expected = "enrollment not found")]
 fn test_expire_enrollment_cannot_decrement_twice() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -8804,7 +8804,7 @@ fn test_expire_enrollment_cannot_decrement_twice() {
 #[should_panic(expected = "completed enrollment cannot expire")]
 fn test_expire_enrollment_rejects_completed_enrollment() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -8837,7 +8837,7 @@ fn test_expire_enrollment_rejects_completed_enrollment() {
 #[should_panic(expected = "course has no enrollment expiry")]
 fn test_expire_enrollment_requires_course_expiry() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -8866,7 +8866,7 @@ fn test_expire_enrollment_requires_course_expiry() {
 #[test]
 fn test_enrollment_status_none_without_enrollment() {
     let (env, contract_id, _token_id, _admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
 
     assert_eq!(
@@ -8878,7 +8878,7 @@ fn test_enrollment_status_none_without_enrollment() {
 #[test]
 fn test_enrollment_status_active_after_enroll() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -8904,7 +8904,7 @@ fn test_enrollment_status_active_after_enroll() {
 #[test]
 fn test_enrollment_status_expired_after_ledger_advances() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -8935,7 +8935,7 @@ fn test_enrollment_status_expired_after_ledger_advances() {
 #[test]
 fn test_enrollment_status_completed_precedes_expiry() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -8971,7 +8971,7 @@ fn test_enrollment_status_completed_precedes_expiry() {
 #[test]
 fn test_enrollment_status_refunded_after_refund_archive() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -9005,7 +9005,7 @@ fn test_enrollment_status_refunded_after_refund_archive() {
 #[test]
 fn test_certificate_issued_by_matches_contract_address() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -9051,7 +9051,7 @@ fn test_certificate_issued_by_matches_contract_address() {
 fn test_certificate_issued_by_is_not_admin_or_instructor() {
     // Verifies that issued_by is the *contract* address, not the admin or instructor.
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -9108,7 +9108,7 @@ fn test_certificate_issued_by_is_not_admin_or_instructor() {
 fn test_certificate_issued_by_persists_after_revocation() {
     // Revoking a certificate must not clear the issued_by field.
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -9156,7 +9156,7 @@ fn test_multiple_certificates_share_same_issued_by() {
     // All certificates issued by the same contract deployment should have
     // an identical issued_by regardless of which course or student.
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student_a = Address::generate(&env);
     let student_b = Address::generate(&env);
@@ -9248,7 +9248,7 @@ fn test_init_sets_refund_window() {
 
     // Use a non-default window so we can distinguish from the fallback 1000
     let contract_id = env.register(
-        HamplardContract,
+        StellarSkillsContract,
         (
             &admin, &sec_admin, &treasury, &20u32, &50u32, &500u32, &17_280u32,
         ),
@@ -9258,7 +9258,7 @@ fn test_init_sets_refund_window() {
         .register_stellar_asset_contract_v2(token_admin)
         .address();
 
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     assert_eq!(client.get_refund_window(), 500u32);
 }
@@ -9266,7 +9266,7 @@ fn test_init_sets_refund_window() {
 #[test]
 fn test_refund_request_within_window_succeeds() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -9302,7 +9302,7 @@ fn test_refund_request_at_window_boundary_succeeds() {
     // A request submitted exactly at enrolled_at + window must still succeed
     // (window is inclusive: elapsed == window is allowed, elapsed > window is rejected).
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -9340,7 +9340,7 @@ fn test_refund_request_at_window_boundary_succeeds() {
 fn test_refund_request_one_ledger_past_window_rejected() {
     // A request at elapsed == window + 1 must be rejected.
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -9373,7 +9373,7 @@ fn test_refund_request_one_ledger_past_window_rejected() {
 #[should_panic(expected = "Error(Contract, #45)")]
 fn test_refund_request_far_past_window_rejected() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -9407,7 +9407,7 @@ fn test_admin_can_extend_refund_window_after_init() {
     // Confirms that update_refund_window() still works post-init and
     // immediately affects subsequent request_refund() calls.
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -9449,7 +9449,7 @@ fn test_admin_can_extend_refund_window_after_init() {
 fn test_refund_window_zero_rejects_all_requests() {
     // When the window is 0, any elapsed ledger (≥ 1) is beyond the window.
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -9492,7 +9492,7 @@ fn test_get_course_extends_ttl_on_read() {
     // We advance the ledger to near the threshold so that a read *must* extend
     // the TTL to keep the entry alive, then confirm the entry is still readable.
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -9526,7 +9526,7 @@ fn test_get_course_extends_ttl_on_each_successive_read() {
     // Multiple sequential reads must each independently succeed and keep the
     // entry alive by re-extending on every call.
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -9557,7 +9557,7 @@ fn test_get_course_returns_none_without_error_for_missing_course() {
     // get_course() must return None (not panic) when the course does not exist.
     // The TTL-extension branch must not fire for an absent key.
     let (env, contract_id, _token_id, _admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let result = client.get_course(&String::from_str(&env, "COURSE-DOES-NOT-EXIST"));
     assert!(result.is_none());
@@ -9568,7 +9568,7 @@ fn test_get_course_ttl_extension_does_not_mutate_course_data() {
     // TTL extension is a storage-layer side-effect only; course data must be
     // bit-for-bit identical before and after the ledger advance + re-read.
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -9607,7 +9607,7 @@ fn test_get_course_ttl_extension_does_not_mutate_course_data() {
 #[test]
 fn test_enroll_insufficient_balance_emits_event_and_returns_gracefully() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -9672,7 +9672,7 @@ fn test_enroll_transfer_amount_mismatch_emits_event_and_returns_gracefully() {
     // custom token implementations that apply fees or have bugs.
 
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -9706,7 +9706,7 @@ fn test_enroll_transfer_amount_mismatch_emits_event_and_returns_gracefully() {
 #[test]
 fn test_enroll_failure_leaves_no_state_changes() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
 
     register_and_approve_course(
@@ -9764,7 +9764,7 @@ fn test_enroll_failure_leaves_no_state_changes() {
 #[test]
 fn test_enrollment_failed_event_payload_structure() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -9819,7 +9819,7 @@ fn test_enrollment_failed_event_payload_structure() {
 #[test]
 fn test_multiple_failed_enrollments_emit_separate_events() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -9877,7 +9877,7 @@ fn test_multiple_failed_enrollments_emit_separate_events() {
 #[test]
 fn test_re_enroll_insufficient_balance_emits_event() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -9955,7 +9955,7 @@ fn test_enroll_failure_does_not_increment_circuit_breaker_counter() {
     // This test verifies that repeated failures eventually trigger the circuit breaker.
 
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -10011,7 +10011,7 @@ fn test_enroll_failure_does_not_increment_circuit_breaker_counter() {
 fn test_register_course_stores_content_hash() {
     // Verify that the hash passed at registration is stored verbatim.
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let hash = BytesN::from_array(&env, &[0xABu8; 32]);
     let course_id = String::from_str(&env, "COURSE-HASH-STORE");
@@ -10035,7 +10035,7 @@ fn test_register_course_stores_content_hash() {
 fn test_register_course_distinct_hashes_stored_independently() {
     // Two courses with different hashes must each store their own value.
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let hash_a = BytesN::from_array(&env, &[0x11u8; 32]);
     let hash_b = BytesN::from_array(&env, &[0x22u8; 32]);
@@ -10076,7 +10076,7 @@ fn test_register_course_distinct_hashes_stored_independently() {
 #[test]
 fn test_instructor_can_update_content_hash_on_active_course() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let original_hash = BytesN::from_array(&env, &[0x01u8; 32]);
     let new_hash = BytesN::from_array(&env, &[0x02u8; 32]);
@@ -10105,7 +10105,7 @@ fn test_instructor_can_update_content_hash_on_active_course() {
 #[test]
 fn test_admin_can_update_content_hash() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let original_hash = BytesN::from_array(&env, &[0x03u8; 32]);
     let new_hash = BytesN::from_array(&env, &[0x04u8; 32]);
@@ -10133,7 +10133,7 @@ fn test_admin_can_update_content_hash() {
 #[test]
 fn test_instructor_can_update_content_hash_on_paused_course() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let new_hash = BytesN::from_array(&env, &[0x05u8; 32]);
     let course_id = String::from_str(&env, "COURSE-HASH-UPDATE-PAUSED");
@@ -10160,7 +10160,7 @@ fn test_instructor_can_update_content_hash_on_paused_course() {
 #[should_panic(expected = "Error(Contract, #10)")]
 fn test_update_content_hash_archived_course_rejected() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let new_hash = BytesN::from_array(&env, &[0x06u8; 32]);
     let course_id = String::from_str(&env, "COURSE-HASH-ARCHIVED");
@@ -10185,7 +10185,7 @@ fn test_update_content_hash_archived_course_rejected() {
 #[should_panic(expected = "Error(Contract, #2)")]
 fn test_update_content_hash_random_caller_rejected() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let attacker = Address::generate(&env);
     let new_hash = BytesN::from_array(&env, &[0x07u8; 32]);
@@ -10208,7 +10208,7 @@ fn test_update_content_hash_random_caller_rejected() {
 #[test]
 fn test_update_content_hash_emits_event() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let new_hash = BytesN::from_array(&env, &[0x08u8; 32]);
     let course_id = String::from_str(&env, "COURSE-HASH-EVENT");
@@ -10244,7 +10244,7 @@ fn test_update_content_hash_emits_event() {
 fn test_update_content_hash_updates_last_updated_ledger() {
     // Updating the hash must also bump last_updated_ledger to the current sequence.
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let new_hash = BytesN::from_array(&env, &[0x09u8; 32]);
     let course_id = String::from_str(&env, "COURSE-HASH-LEDGER");
@@ -10275,7 +10275,7 @@ fn test_update_content_hash_updates_last_updated_ledger() {
 fn test_content_hash_survives_enroll_and_completion() {
     // Enrollment and mark_completed writes must not overwrite the content_hash.
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let hash = BytesN::from_array(&env, &[0xDDu8; 32]);
     let course_id = String::from_str(&env, "COURSE-HASH-PERSIST");
@@ -10319,7 +10319,7 @@ fn test_content_hash_survives_enroll_and_completion() {
 #[test]
 fn test_admin_operations_succeed_before_expiry() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Set admin expiry one minimum recovery window in the future.
     let current_ledger = env.ledger().sequence();
@@ -10334,7 +10334,7 @@ fn test_admin_operations_succeed_before_expiry() {
 #[should_panic(expected = "Error(Contract, #3)")]
 fn test_admin_operations_blocked_after_expiry() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Set admin expiry one minimum recovery window in the future.
     let current_ledger = env.ledger().sequence();
@@ -10352,7 +10352,7 @@ fn test_admin_operations_blocked_after_expiry() {
 #[test]
 fn test_remove_admin_expiry() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Set admin expiry
     let current_ledger = env.ledger().sequence();
@@ -10378,7 +10378,7 @@ fn test_remove_admin_expiry() {
 #[test]
 fn test_platform_pause_lifecycle_end_to_end() {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Register and approve a course
     register_and_approve_course(
@@ -10459,7 +10459,7 @@ fn test_platform_pause_lifecycle_end_to_end() {
 #[should_panic(expected = "Error(Contract, #30)")]
 fn test_enroll_blocked_during_platform_pause() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -10482,7 +10482,7 @@ fn test_enroll_blocked_during_platform_pause() {
 #[should_panic(expected = "Error(Contract, #30)")]
 fn test_batch_enroll_blocked_during_platform_pause() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -10510,7 +10510,7 @@ fn test_batch_enroll_blocked_during_platform_pause() {
 #[test]
 fn test_enrollment_succeeds_below_platform_cap() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Set platform cap to 2 enrollments
     client.set_platform_enrollment_cap(&admin, &Some(2));
@@ -10543,7 +10543,7 @@ fn test_enrollment_succeeds_below_platform_cap() {
 #[should_panic(expected = "Error(Contract, #34)")]
 fn test_enrollment_blocked_at_platform_cap() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Set platform cap to 1 enrollment
     client.set_platform_enrollment_cap(&admin, &Some(1));
@@ -10574,7 +10574,7 @@ fn test_enrollment_blocked_at_platform_cap() {
 #[test]
 fn test_platform_counter_decrements_on_completion() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.set_platform_enrollment_cap(&admin, &Some(2));
 
@@ -10618,7 +10618,7 @@ fn test_platform_counter_decrements_on_completion() {
 #[test]
 fn test_platform_counter_decrements_on_refund() {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     fund_refund_reserve_for_test(&env, &client, &token_id, 10_000_000_000);
 
     client.set_platform_enrollment_cap(&admin, &Some(2));
@@ -10666,7 +10666,7 @@ fn test_platform_counter_decrements_on_refund() {
 #[test]
 fn test_free_enrollments_do_not_consume_platform_cap() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.set_platform_enrollment_cap(&admin, &Some(1));
 
@@ -10719,7 +10719,7 @@ fn test_free_enrollments_do_not_consume_platform_cap() {
 #[test]
 fn test_free_enrollment_completion_and_refund_do_not_decrement_paid_counter() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -10774,7 +10774,7 @@ fn test_free_enrollment_completion_and_refund_do_not_decrement_paid_counter() {
 #[should_panic(expected = "Error(Contract, #10)")]
 fn test_mark_completed_on_archived_course_rejected() {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -10821,7 +10821,7 @@ fn test_mark_completed_on_archived_course_rejected() {
 #[should_panic(expected = "Error(Contract, #10)")]
 fn test_mark_completed_rejects_archived_course_even_with_active_enrollment() {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     fund_refund_reserve_for_test(&env, &client, &token_id, 10_000_000_000);
 
     register_and_approve_course(
@@ -10864,7 +10864,7 @@ fn test_mark_completed_rejects_archived_course_even_with_active_enrollment() {
 #[test]
 fn test_mark_completed_succeeds_on_paused_course() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -10906,7 +10906,7 @@ fn test_mark_completed_succeeds_on_paused_course() {
 #[test]
 fn test_set_prerequisite_courses_success() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -10944,7 +10944,7 @@ fn test_set_prerequisite_courses_success() {
 #[should_panic(expected = "Error(Contract, #2)")]
 fn test_set_prerequisite_courses_unauthorized() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -10980,7 +10980,7 @@ fn test_set_prerequisite_courses_unauthorized() {
 #[should_panic(expected = "Error(Contract, #26)")]
 fn test_set_prerequisite_courses_self_reference_rejected() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -11003,7 +11003,7 @@ fn test_set_prerequisite_courses_self_reference_rejected() {
 #[should_panic(expected = "Error(Contract, #26)")]
 fn test_set_prerequisite_courses_nonexistent_rejected() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -11029,7 +11029,7 @@ fn test_set_prerequisite_courses_nonexistent_rejected() {
 #[should_panic(expected = "Error(Contract, #26)")]
 fn test_enroll_blocked_without_completed_prerequisite() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -11068,7 +11068,7 @@ fn test_enroll_blocked_without_completed_prerequisite() {
 #[should_panic(expected = "Error(Contract, #26)")]
 fn test_enroll_blocked_when_prerequisite_completed_but_not_certified() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -11114,7 +11114,7 @@ fn test_enroll_blocked_when_prerequisite_completed_but_not_certified() {
 #[test]
 fn test_enroll_succeeds_with_completed_and_certified_prerequisite() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -11171,7 +11171,7 @@ fn test_enroll_succeeds_with_completed_and_certified_prerequisite() {
 #[should_panic(expected = "Error(Contract, #26)")]
 fn test_enroll_blocked_when_prerequisite_certificate_revoked() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -11234,7 +11234,7 @@ fn test_enroll_blocked_when_prerequisite_certificate_revoked() {
 #[should_panic(expected = "Error(Contract, #42)")]
 fn test_issue_certificate_after_revoke_is_rejected() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -11306,7 +11306,7 @@ fn test_issue_certificate_after_revoke_is_rejected() {
 #[test]
 fn test_reissue_certificate_allowed_after_re_enroll() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -11386,7 +11386,7 @@ fn test_reissue_certificate_allowed_after_re_enroll() {
 #[test]
 fn test_propose_upgrade_authorized() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let wasm_hash = BytesN::from_array(&env, &[7u8; 32]);
     client.propose_upgrade(&admin, &sec_admin, &wasm_hash);
@@ -11403,7 +11403,7 @@ fn test_propose_upgrade_authorized() {
 #[should_panic(expected = "Error(Contract, #2)")]
 fn test_propose_upgrade_unauthorized() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let random = Address::generate(&env);
     let wasm_hash = BytesN::from_array(&env, &[7u8; 32]);
@@ -11416,7 +11416,7 @@ fn test_propose_upgrade_unauthorized() {
 #[should_panic(expected = "Error(Contract, #49)")]
 fn test_upgrade_contract_before_timelock_fails() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let wasm_hash = BytesN::from_array(&env, &[7u8; 32]);
     client.propose_upgrade(&admin, &sec_admin, &wasm_hash);
@@ -11429,7 +11429,7 @@ fn test_upgrade_contract_before_timelock_fails() {
 #[should_panic(expected = "Error(Contract, #2)")]
 fn test_upgrade_contract_unauthorized_fails() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let random = Address::generate(&env);
     let wasm_hash = BytesN::from_array(&env, &[7u8; 32]);
@@ -11442,7 +11442,7 @@ fn test_upgrade_contract_unauthorized_fails() {
 #[should_panic(expected = "Error(Contract, #49)")]
 fn test_upgrade_contract_without_proposal_fails() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.upgrade_contract(&admin, &sec_admin);
 }
@@ -11459,7 +11459,7 @@ fn test_upgrade_contract_executes_after_timelock_elapses() {
     // to upload — but that failure originates from the host, not from our
     // authorization or time-lock logic.
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let wasm_hash = BytesN::from_array(&env, &[7u8; 32]);
     client.propose_upgrade(&admin, &sec_admin, &wasm_hash);
@@ -11475,7 +11475,7 @@ fn test_upgrade_contract_executes_after_timelock_elapses() {
 #[test]
 fn test_cancel_upgrade_authorized() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let wasm_hash = BytesN::from_array(&env, &[7u8; 32]);
     client.propose_upgrade(&admin, &sec_admin, &wasm_hash);
@@ -11489,7 +11489,7 @@ fn test_cancel_upgrade_authorized() {
 #[should_panic(expected = "Error(Contract, #2)")]
 fn test_cancel_upgrade_unauthorized_fails() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let random = Address::generate(&env);
     let wasm_hash = BytesN::from_array(&env, &[7u8; 32]);
@@ -11501,7 +11501,7 @@ fn test_cancel_upgrade_unauthorized_fails() {
 #[test]
 fn test_set_upgrade_timelock_authorized() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.set_upgrade_timelock(&admin, &sec_admin, &20_000u32);
     assert_eq!(client.get_upgrade_timelock(), 20_000u32);
@@ -11511,7 +11511,7 @@ fn test_set_upgrade_timelock_authorized() {
 #[should_panic(expected = "Error(Contract, #2)")]
 fn test_set_upgrade_timelock_unauthorized_fails() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let random = Address::generate(&env);
     client.set_upgrade_timelock(&admin, &random, &500u32);
@@ -11524,7 +11524,7 @@ fn test_set_upgrade_timelock_unauthorized_fails() {
 #[test]
 fn test_issue_141_certificate_course_id_matches_enrollment() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -11569,7 +11569,7 @@ fn test_issue_141_certificate_course_id_matches_enrollment() {
 #[should_panic(expected = "Error(Contract, #38)")]
 fn test_issue_141_certificate_requires_enrollment_in_course() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -11599,7 +11599,7 @@ fn test_issue_141_certificate_requires_enrollment_in_course() {
 #[test]
 fn test_issue_141_enrollment_ref_is_unique_per_enrollment() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -11653,7 +11653,7 @@ fn test_issue_141_enrollment_ref_is_unique_per_enrollment() {
 #[test]
 fn test_issue_146_revocation_starts_pending() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -11703,7 +11703,7 @@ fn test_issue_146_revocation_starts_pending() {
 #[test]
 fn test_issue_146_student_can_challenge_pending_revocation() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -11763,7 +11763,7 @@ fn test_issue_146_student_can_challenge_pending_revocation() {
 #[should_panic(expected = "Error(Contract, #44)")]
 fn test_issue_146_unauthorized_challenge_fails() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     let attacker = Address::generate(&env);
@@ -11805,7 +11805,7 @@ fn test_issue_146_unauthorized_challenge_fails() {
 #[should_panic(expected = "Error(Contract, #44)")]
 fn test_issue_146_challenge_without_revocation_fails() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -11844,7 +11844,7 @@ fn test_issue_146_challenge_without_revocation_fails() {
 #[should_panic(expected = "Error(Contract, #44)")]
 fn test_issue_146_late_challenge_fails() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -11891,7 +11891,7 @@ fn test_issue_146_late_challenge_fails() {
 #[test]
 fn test_issue_146_revocation_becomes_permanent_after_deadline() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -11942,7 +11942,7 @@ fn test_issue_146_revocation_becomes_permanent_after_deadline() {
 #[should_panic(expected = "Error(Contract, #44)")]
 fn test_issue_146_double_revocation_rejected() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -11982,7 +11982,7 @@ fn test_issue_146_double_revocation_rejected() {
 #[test]
 fn test_issue_146_challenge_boundary_condition() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -12036,7 +12036,7 @@ fn test_issue_146_challenge_boundary_condition() {
 #[test]
 fn test_issue_146_rerevocation_after_successful_challenge() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -12098,7 +12098,7 @@ fn test_issue_146_rerevocation_after_successful_challenge() {
 #[test]
 fn test_issue_146_configurable_challenge_period() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Set a short challenge period (5 ledgers)
     client.set_revocation_challenge_period(&admin, &5u32);
@@ -12147,7 +12147,7 @@ fn test_issue_146_configurable_challenge_period() {
 #[test]
 fn test_enrollment_rejected_event_emitted_for_paused_course() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -12201,7 +12201,7 @@ fn test_enrollment_rejected_event_emitted_for_paused_course() {
 #[test]
 fn test_enrollment_rejected_event_emitted_for_pending_course() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -12252,7 +12252,7 @@ fn test_enrollment_rejected_event_emitted_for_pending_course() {
 #[test]
 fn test_enrollment_rejected_event_emitted_for_archived_course() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -12310,7 +12310,7 @@ fn test_enrollment_rejected_event_emitted_for_archived_course() {
 #[should_panic(expected = "Error(Contract, #11)")]
 fn test_register_course_rejects_null_byte_in_id() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Course ID with embedded null byte
     let course_id_with_null = String::from_bytes(
@@ -12333,7 +12333,7 @@ fn test_register_course_rejects_null_byte_in_id() {
 #[should_panic(expected = "Error(Contract, #11)")]
 fn test_register_course_rejects_control_characters_in_id() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Course ID with various control characters (newline, tab, etc.)
     let course_id_with_control = String::from_bytes(
@@ -12356,7 +12356,7 @@ fn test_register_course_rejects_control_characters_in_id() {
 #[should_panic(expected = "Error(Contract, #11)")]
 fn test_register_course_rejects_delete_character_in_id() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Course ID with delete character (0x7F)
     let course_id_with_delete =
@@ -12376,7 +12376,7 @@ fn test_register_course_rejects_delete_character_in_id() {
 #[test]
 fn test_register_course_accepts_printable_ascii() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Course ID with various printable ASCII characters (excluding backtick and tilde as per validation)
     let course_id = String::from_str(&env, "COURSE-ABC-123!@#$%^&*()_+-=[]{}|;':\",./<>?");
@@ -12399,7 +12399,7 @@ fn test_register_course_accepts_printable_ascii() {
 fn test_register_course_accepts_unicode_above_0x7E() {
     // Course IDs with characters above printable ASCII range (> 0x7E) are also rejected
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Course ID with extended ASCII character (tilde 0x7E is the boundary)
     // Characters like 0x7F (DEL) and above should be rejected
@@ -12427,7 +12427,7 @@ fn test_register_course_accepts_unicode_above_0x7E() {
 #[should_panic(expected = "Error(Contract, #39)")]
 fn test_mark_completed_twice_rejected() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -12470,7 +12470,7 @@ fn test_mark_completed_twice_idempotency_check() {
     // Verify that calling mark_completed twice with the same evidence
     // results in the second call being rejected
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -12521,7 +12521,7 @@ fn test_approve_course_immediately_after_init_rejected() {
     let instructor = Address::generate(&env);
 
     let contract_id = env.register(
-        HamplardContract,
+        StellarSkillsContract,
         (
             &admin, &sec_admin, &treasury, &20u32, &50u32, &1000u32, &17_280u32,
         ),
@@ -12531,7 +12531,7 @@ fn test_approve_course_immediately_after_init_rejected() {
         .register_stellar_asset_contract_v2(token_admin)
         .address();
 
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     client.add_approved_token(&admin, &token_id);
 
     client.update_min_review_delay(&admin, &10u32);
@@ -12563,7 +12563,7 @@ fn test_approve_course_after_init_governance_window_succeeds() {
     let instructor = Address::generate(&env);
 
     let contract_id = env.register(
-        HamplardContract,
+        StellarSkillsContract,
         (
             &admin, &sec_admin, &treasury, &20u32, &50u32, &1000u32, &17_280u32,
         ),
@@ -12573,7 +12573,7 @@ fn test_approve_course_after_init_governance_window_succeeds() {
         .register_stellar_asset_contract_v2(token_admin)
         .address();
 
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     client.add_approved_token(&admin, &token_id);
 
     // Register a course
@@ -12617,7 +12617,7 @@ fn test_approve_course_at_init_governance_window_boundary() {
 
     let init_ledger = env.ledger().sequence();
     let contract_id = env.register(
-        HamplardContract,
+        StellarSkillsContract,
         (
             &admin, &sec_admin, &treasury, &20u32, &50u32, &1000u32, &17_280u32,
         ),
@@ -12627,7 +12627,7 @@ fn test_approve_course_at_init_governance_window_boundary() {
         .register_stellar_asset_contract_v2(token_admin)
         .address();
 
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     client.add_approved_token(&admin, &token_id);
 
     // Set governance delay
@@ -12672,14 +12672,14 @@ fn test_approve_course_init_ledger_stored_correctly() {
     // Capture ledger before and after constructor registration
     let ledger_before = env.ledger().sequence();
     let contract_id = env.register(
-        HamplardContract,
+        StellarSkillsContract,
         (
             &admin, &sec_admin, &treasury, &20u32, &50u32, &1000u32, &17_280u32,
         ),
     );
     let ledger_after = env.ledger().sequence();
 
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Init succeeded and stored platform state.
     assert_eq!(client.get_platform_fee(&admin), 20);
@@ -12699,7 +12699,7 @@ fn test_approve_course_init_ledger_stored_correctly() {
 #[test]
 fn test_risk_pricing_disabled_ignores_configured_surcharges() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
 
     // Surcharges are configured, but pricing was never enabled.
@@ -12739,7 +12739,7 @@ fn test_risk_pricing_disabled_ignores_configured_surcharges() {
 #[test]
 fn test_risk_pricing_enabled_applies_large_payment_surcharge() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
 
     client.set_risk_fee_config(&admin, &500u32, &500_000_000i128, &700u32, &900u32);
@@ -12763,7 +12763,7 @@ fn test_risk_pricing_enabled_applies_large_payment_surcharge() {
 #[test]
 fn test_risk_pricing_below_threshold_charges_base_fee_only() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
 
     client.set_risk_fee_config(&admin, &500u32, &500_000_000i128, &700u32, &900u32);
@@ -12785,7 +12785,7 @@ fn test_risk_pricing_below_threshold_charges_base_fee_only() {
 #[test]
 fn test_risk_pricing_effective_fee_capped_at_10000_bps() {
     let (env, contract_id, token_id, admin, _sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
 
     // 20% base + 90% surcharge = 11000 bps, which must clamp to 10000.
@@ -12831,7 +12831,7 @@ fn test_risk_pricing_effective_fee_capped_at_10000_bps() {
 #[test]
 fn test_risk_fee_applied_event_emitted_on_enroll() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.set_risk_fee_config(&admin, &500u32, &500_000_000i128, &700u32, &900u32);
     client.set_risk_config_enabled(&admin, &true);
@@ -12882,7 +12882,7 @@ fn test_risk_fee_applied_event_emitted_on_enroll() {
 #[test]
 fn test_risk_fee_applied_event_absent_without_surcharge() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     let price: i128 = 1_000_000_000;
@@ -12921,7 +12921,7 @@ fn test_risk_fee_applied_event_absent_without_surcharge() {
 #[should_panic(expected = "large_payment_threshold cannot be negative")]
 fn test_set_risk_fee_config_rejects_negative_threshold() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.set_risk_fee_config(&admin, &500u32, &-1i128, &0u32, &0u32);
 }
@@ -12930,7 +12930,7 @@ fn test_set_risk_fee_config_rejects_negative_threshold() {
 #[should_panic(expected = "unauthorized: set_risk_config_enabled - caller is not admin")]
 fn test_set_risk_config_enabled_requires_admin() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.set_risk_config_enabled(&instructor, &true);
 }
@@ -12939,7 +12939,7 @@ fn test_set_risk_config_enabled_requires_admin() {
 #[should_panic(expected = "unauthorized: set_risk_fee_config - caller is not admin")]
 fn test_set_risk_fee_config_requires_admin() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.set_risk_fee_config(&instructor, &500u32, &500_000_000i128, &0u32, &0u32);
 }
@@ -12947,7 +12947,7 @@ fn test_set_risk_fee_config_requires_admin() {
 #[test]
 fn test_fee_preview_matches_actual_enroll_deduction() {
     let (env, contract_id, token_id, admin, _sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
 
     // Large-payment surcharge of 5% applies to payments above 50 USDC.
@@ -12997,7 +12997,7 @@ fn test_fee_preview_matches_actual_enroll_deduction() {
 #[should_panic(expected = "payment_amount cannot be negative")]
 fn test_get_effective_fee_for_payment_rejects_negative_amount() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
 
     client.get_effective_fee_for_payment(&student, &token_id, &-1_000_000_000i128);
@@ -13016,7 +13016,7 @@ fn panic_payload_text(payload: &(dyn std::any::Any + Send)) -> std::string::Stri
 #[test]
 fn test_issue456_quote_and_deduction_panic_identically_on_overflow() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
 
     client.set_fee_config(&admin, &token_id, &10000u32);
@@ -13027,7 +13027,7 @@ fn test_issue456_quote_and_deduction_panic_identically_on_overflow() {
     }));
     let deduction_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         env.as_contract(&contract_id, || {
-            HamplardContract::deduct_fee(&env, &token_id, overflow_amount, None, false, false)
+            StellarSkillsContract::deduct_fee(&env, &token_id, overflow_amount, None, false, false)
         })
     }));
 
@@ -13053,7 +13053,7 @@ fn test_issue456_quote_and_deduction_panic_identically_on_overflow() {
 #[test]
 fn test_issue456_course_override_overflow_uses_shared_guard() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // The live token fee is low enough that the base fee multiplication is
     // safe, but a 100% course override is not. The override must go through
@@ -13063,7 +13063,7 @@ fn test_issue456_course_override_overflow_uses_shared_guard() {
 
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         env.as_contract(&contract_id, || {
-            HamplardContract::deduct_fee(
+            StellarSkillsContract::deduct_fee(
                 &env,
                 &token_id,
                 overflow_amount,
@@ -13085,7 +13085,7 @@ fn test_issue456_course_override_overflow_uses_shared_guard() {
 #[test]
 fn test_issue_certificate_with_uuid_enrollment_reference() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -13133,7 +13133,7 @@ fn test_issue_certificate_with_uuid_enrollment_reference() {
 #[test]
 fn test_mark_completed_accepts_zeroed_evidence_hash() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -13163,7 +13163,7 @@ fn test_mark_completed_accepts_zeroed_evidence_hash() {
 #[test]
 fn test_mark_completed_with_evidence_needs_no_student_signature() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -13207,7 +13207,7 @@ fn test_mark_completed_with_evidence_needs_no_student_signature() {
 #[should_panic(expected = "Error(Contract, #2)")]
 fn test_get_certificate_denies_third_party_even_with_student_auth() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -13251,7 +13251,7 @@ fn test_get_certificate_denies_third_party_even_with_student_auth() {
 #[test]
 fn test_get_certificate_allows_student_instructor_and_admin() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -13299,7 +13299,7 @@ fn test_get_certificate_allows_student_instructor_and_admin() {
 #[should_panic(expected = "Error(Contract, #8)")]
 fn test_frozen_instructor_cannot_set_enrollment_expiry() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -13322,7 +13322,7 @@ fn test_frozen_instructor_cannot_set_enrollment_expiry() {
 #[test]
 fn test_admin_can_set_enrollment_expiry_for_frozen_instructor() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -13346,7 +13346,7 @@ fn test_admin_can_set_enrollment_expiry_for_frozen_instructor() {
 #[should_panic(expected = "Error(Contract, #8)")]
 fn test_frozen_instructor_cannot_update_content_hash() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -13369,7 +13369,7 @@ fn test_frozen_instructor_cannot_update_content_hash() {
 #[test]
 fn test_admin_can_update_content_hash_for_frozen_instructor() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -13394,7 +13394,7 @@ fn test_admin_can_update_content_hash_for_frozen_instructor() {
 #[should_panic(expected = "Error(Contract, #8)")]
 fn test_frozen_instructor_cannot_set_prerequisite_courses() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -13418,7 +13418,7 @@ fn test_frozen_instructor_cannot_set_prerequisite_courses() {
 #[should_panic(expected = "Error(Contract, #8)")]
 fn test_frozen_instructor_cannot_unpause_course() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -13442,7 +13442,7 @@ fn test_frozen_instructor_cannot_unpause_course() {
 #[should_panic(expected = "Error(Contract, #8)")]
 fn test_frozen_instructor_cannot_pause_course() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -13461,7 +13461,7 @@ fn test_frozen_instructor_cannot_pause_course() {
 #[test]
 fn test_admin_can_pause_and_unpause_frozen_instructor_course() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let course_id = String::from_str(&env, "COURSE-FROZEN-ADMIN-PAUSE");
 
     register_and_approve_course(
@@ -13493,7 +13493,7 @@ fn test_admin_can_pause_and_unpause_frozen_instructor_course() {
 #[should_panic(expected = "Error(Contract, #2)")]
 fn test_instructor_cannot_unpause_admin_paused_course() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let course_id = String::from_str(&env, "COURSE-MOD-PAUSE-1");
 
     register_and_approve_course(
@@ -13517,7 +13517,7 @@ fn test_instructor_cannot_unpause_admin_paused_course() {
 #[test]
 fn test_admin_can_unpause_admin_paused_course() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let course_id = String::from_str(&env, "COURSE-MOD-PAUSE-2");
 
     register_and_approve_course(
@@ -13544,7 +13544,7 @@ fn test_admin_can_unpause_admin_paused_course() {
 #[test]
 fn test_instructor_can_unpause_instructor_paused_course() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let course_id = String::from_str(&env, "COURSE-MOD-PAUSE-3");
 
     register_and_approve_course(
@@ -13571,7 +13571,7 @@ fn test_instructor_can_unpause_instructor_paused_course() {
 #[test]
 fn test_admin_can_unpause_instructor_paused_course() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let course_id = String::from_str(&env, "COURSE-MOD-PAUSE-4");
 
     register_and_approve_course(
@@ -13599,7 +13599,7 @@ fn test_admin_can_unpause_instructor_paused_course() {
 #[should_panic(expected = "Error(Contract, #11)")]
 fn test_register_course_rejects_empty_course_id() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.register_course(
         &instructor,
@@ -13617,7 +13617,7 @@ fn test_register_course_rejects_empty_course_id() {
 #[should_panic(expected = "Error(Contract, #11)")]
 fn test_register_course_rejects_zero_max_capacity() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.register_course(
         &instructor,
@@ -13635,7 +13635,7 @@ fn test_register_course_rejects_zero_max_capacity() {
 #[should_panic(expected = "Error(Contract, #11)")]
 fn test_update_course_rejects_zero_max_capacity() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -13660,7 +13660,7 @@ fn test_update_course_rejects_zero_max_capacity() {
 #[should_panic(expected = "Error(Contract, #11)")]
 fn test_update_course_rejects_max_capacity_below_total_enrollments() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -13689,7 +13689,7 @@ fn test_update_course_rejects_max_capacity_below_total_enrollments() {
 #[test]
 fn test_update_course_allows_max_capacity_equal_to_current_enrollments() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -13720,7 +13720,7 @@ fn test_update_course_allows_max_capacity_equal_to_current_enrollments() {
 #[should_panic(expected = "Error(Contract, #11)")]
 fn test_update_course_rejects_max_capacity_below_active_enrollments_in_concurrent_mode() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -13757,7 +13757,7 @@ fn test_update_course_rejects_max_capacity_below_active_enrollments_in_concurren
 #[test]
 fn test_update_course_allows_unlimited_capacity_with_none() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.register_course(
         &instructor,
@@ -13789,7 +13789,7 @@ fn test_update_course_allows_unlimited_capacity_with_none() {
 #[test]
 fn test_update_course_updates_price_and_capacity_and_bumps_version() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -13822,7 +13822,7 @@ fn test_update_course_updates_price_and_capacity_and_bumps_version() {
 #[test]
 fn test_update_course_event_carries_old_and_new_price_and_capacity() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -13886,7 +13886,7 @@ fn test_update_course_event_carries_old_and_new_price_and_capacity() {
 #[test]
 fn test_update_course_noop_returns_same_version() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -13913,7 +13913,7 @@ fn test_update_course_noop_returns_same_version() {
 #[should_panic(expected = "unauthorized")]
 fn test_update_course_rejects_unauthorized_caller() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -13939,7 +13939,7 @@ fn test_update_course_rejects_unauthorized_caller() {
 #[should_panic(expected = "cannot update archived course")]
 fn test_update_course_rejects_archived_course() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -13967,7 +13967,7 @@ fn test_update_course_rejects_archived_course() {
 #[should_panic(expected = "Error(Contract, #20)")]
 fn test_update_course_rejects_rejected_course() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let course_id = String::from_str(&env, "COURSE-UPDATE-REJECTED");
     client.register_course(
@@ -13990,7 +13990,7 @@ fn test_update_course_rejects_rejected_course() {
 #[should_panic(expected = "instructor is frozen")]
 fn test_update_course_rejects_frozen_instructor() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -14016,7 +14016,7 @@ fn test_update_course_rejects_frozen_instructor() {
 #[should_panic(expected = "price cannot be negative")]
 fn test_update_course_rejects_negative_price() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -14041,7 +14041,7 @@ fn test_update_course_rejects_negative_price() {
 #[should_panic(expected = "price is outside the expected USDC precision range")]
 fn test_update_course_rejects_price_below_minimum() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -14056,7 +14056,7 @@ fn test_update_course_rejects_price_below_minimum() {
     client.update_course(
         &instructor,
         &String::from_str(&env, "COURSE-UPDATE-LOW-PRICE"),
-        &Some(HamplardContract::MIN_COURSE_PRICE_STROOPS - 1),
+        &Some(StellarSkillsContract::MIN_COURSE_PRICE_STROOPS - 1),
         &None,
         &None,
     );
@@ -14066,7 +14066,7 @@ fn test_update_course_rejects_price_below_minimum() {
 #[should_panic(expected = "price is outside the expected USDC precision range")]
 fn test_update_course_rejects_price_above_maximum() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -14081,7 +14081,7 @@ fn test_update_course_rejects_price_above_maximum() {
     client.update_course(
         &instructor,
         &String::from_str(&env, "COURSE-UPDATE-HIGH-PRICE"),
-        &Some(HamplardContract::MAX_COURSE_PRICE_STROOPS + 1),
+        &Some(StellarSkillsContract::MAX_COURSE_PRICE_STROOPS + 1),
         &None,
         &None,
     );
@@ -14112,7 +14112,7 @@ fn advance_below_course_ttl_threshold(env: &Env) {
 #[test]
 fn test_pause_course_extends_course_ttl() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -14127,21 +14127,21 @@ fn test_pause_course_extends_course_ttl() {
 
     advance_below_course_ttl_threshold(&env);
     assert!(
-        course_ttl(&env, &contract_id, &course_id) < HamplardContract::PERSISTENT_TTL_THRESHOLD
+        course_ttl(&env, &contract_id, &course_id) < StellarSkillsContract::PERSISTENT_TTL_THRESHOLD
     );
 
     client.pause_course(&instructor, &course_id);
 
     assert_eq!(
         course_ttl(&env, &contract_id, &course_id),
-        HamplardContract::PERSISTENT_TTL_EXTEND_TO
+        StellarSkillsContract::PERSISTENT_TTL_EXTEND_TO
     );
 }
 
 #[test]
 fn test_unpause_course_extends_course_ttl() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -14157,21 +14157,21 @@ fn test_unpause_course_extends_course_ttl() {
 
     advance_below_course_ttl_threshold(&env);
     assert!(
-        course_ttl(&env, &contract_id, &course_id) < HamplardContract::PERSISTENT_TTL_THRESHOLD
+        course_ttl(&env, &contract_id, &course_id) < StellarSkillsContract::PERSISTENT_TTL_THRESHOLD
     );
 
     client.unpause_course(&instructor, &course_id);
 
     assert_eq!(
         course_ttl(&env, &contract_id, &course_id),
-        HamplardContract::PERSISTENT_TTL_EXTEND_TO
+        StellarSkillsContract::PERSISTENT_TTL_EXTEND_TO
     );
 }
 
 #[test]
 fn test_reject_course_extends_course_ttl() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let course_id = String::from_str(&env, "COURSE-TTL-REJECT");
     client.register_course(
@@ -14187,7 +14187,7 @@ fn test_reject_course_extends_course_ttl() {
 
     advance_below_course_ttl_threshold(&env);
     assert!(
-        course_ttl(&env, &contract_id, &course_id) < HamplardContract::PERSISTENT_TTL_THRESHOLD
+        course_ttl(&env, &contract_id, &course_id) < StellarSkillsContract::PERSISTENT_TTL_THRESHOLD
     );
 
     client.reject_course(
@@ -14198,7 +14198,7 @@ fn test_reject_course_extends_course_ttl() {
 
     assert_eq!(
         course_ttl(&env, &contract_id, &course_id),
-        HamplardContract::PERSISTENT_TTL_EXTEND_TO
+        StellarSkillsContract::PERSISTENT_TTL_EXTEND_TO
     );
 }
 
@@ -14211,7 +14211,7 @@ fn test_reject_course_extends_course_ttl() {
 /// certificate that a bulk revocation should be able to reach.
 fn enroll_and_certify(
     env: &Env,
-    client: &HamplardContractClient,
+    client: &StellarSkillsContractClient,
     token_id: &Address,
     admin: &Address,
     student: &Address,
@@ -14243,7 +14243,7 @@ fn enroll_and_certify(
 #[test]
 fn test_bulk_revoke_course_certificates_single_certificate() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -14304,7 +14304,7 @@ fn test_bulk_revoke_course_certificates_single_certificate() {
 #[test]
 fn test_bulk_revoke_course_certificates_revokes_five_certificates() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -14407,7 +14407,7 @@ fn test_bulk_revoke_course_certificates_revokes_five_certificates() {
 #[test]
 fn test_bulk_revoke_only_affects_target_course() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -14493,7 +14493,7 @@ fn test_bulk_revoke_only_affects_target_course() {
 #[test]
 fn test_bulk_revoke_skips_already_revoked_certificates() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -14559,7 +14559,7 @@ fn test_bulk_revoke_skips_already_revoked_certificates() {
 #[test]
 fn test_bulk_revoke_emits_course_certificates_revoked_event() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -14601,7 +14601,7 @@ fn test_bulk_revoke_emits_course_certificates_revoked_event() {
 #[test]
 fn test_bulk_revoked_certificate_can_still_be_challenged_and_re_revoked() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -14658,7 +14658,7 @@ fn test_bulk_revoked_certificate_can_still_be_challenged_and_re_revoked() {
 #[should_panic(expected = "Error(Contract, #2)")]
 fn test_bulk_revoke_unauthorized_caller_rejected() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -14696,7 +14696,7 @@ fn test_bulk_revoke_unauthorized_caller_rejected() {
 #[should_panic(expected = "Error(Contract, #7)")]
 fn test_bulk_revoke_unknown_course_rejected() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client
         .bulk_revoke_course_certificates(
@@ -14711,7 +14711,7 @@ fn test_bulk_revoke_unknown_course_rejected() {
 #[should_panic(expected = "Error(Contract, #44)")]
 fn test_bulk_revoke_course_without_certificates_rejected() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -14735,7 +14735,7 @@ fn test_bulk_revoke_course_without_certificates_rejected() {
 #[should_panic(expected = "Error(Contract, #44)")]
 fn test_bulk_revoke_zero_limit_rejected() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -14769,7 +14769,7 @@ fn test_bulk_revoke_zero_limit_rejected() {
 #[test]
 fn test_bulk_revoke_offset_past_end_returns_end_offset() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -14806,7 +14806,7 @@ fn test_bulk_revoke_offset_past_end_returns_end_offset() {
 #[test]
 fn test_get_course_certificates_empty_for_course_without_issuance() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -14833,7 +14833,7 @@ fn test_get_course_certificates_empty_for_course_without_issuance() {
 #[test]
 fn test_get_certificates_by_student_empty() {
     let (env, contract_id, _token_id, _admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
 
     assert_eq!(
@@ -14847,7 +14847,7 @@ fn test_get_certificates_by_student_empty() {
 #[test]
 fn test_get_certificates_by_student_paginated_and_includes_revoked() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     let other_student = Address::generate(&env);
@@ -14934,7 +14934,7 @@ fn test_get_certificates_by_student_paginated_and_includes_revoked() {
 #[should_panic(expected = "Error(Contract, #40)")]
 fn test_withdraw_tokens_rejects_zero_amount() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     client.withdraw_tokens(
         &admin,
         &sec_admin,
@@ -14948,7 +14948,7 @@ fn test_withdraw_tokens_rejects_zero_amount() {
 #[should_panic(expected = "Error(Contract, #40)")]
 fn test_withdraw_tokens_rejects_negative_amount() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     client.withdraw_tokens(
         &admin,
         &sec_admin,
@@ -14961,7 +14961,7 @@ fn test_withdraw_tokens_rejects_negative_amount() {
 #[test]
 fn test_withdraw_tokens_accepts_positive_amount() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_mint = token::StellarAssetClient::new(&env, &token_id);
     let destination = Address::generate(&env);
     token_mint.mint(&contract_id, &500_000_000i128);
@@ -14986,7 +14986,7 @@ fn test_withdraw_tokens_accepts_positive_amount() {
 #[should_panic(expected = "Error(Contract, #5)")]
 fn test_update_default_fee_rejects_same_value() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     // Platform was initialised with 20% — calling with 20 again must panic.
     client.update_default_fee(&admin, &20u32);
 }
@@ -14994,7 +14994,7 @@ fn test_update_default_fee_rejects_same_value() {
 #[test]
 fn test_update_default_fee_accepts_different_value() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     client.update_default_fee(&admin, &15u32);
     client.update_default_fee(&admin, &25u32);
 }
@@ -15007,7 +15007,7 @@ fn test_update_default_fee_accepts_different_value() {
 #[should_panic(expected = "Error(Contract, #4)")]
 fn test_transfer_admin_cooldown_blocks_rapid_rotation() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let a1 = Address::generate(&env);
     let s1 = Address::generate(&env);
     client.transfer_admin(&admin, &sec_admin, &a1, &s1);
@@ -15020,7 +15020,7 @@ fn test_transfer_admin_cooldown_blocks_rapid_rotation() {
 #[test]
 fn test_transfer_admin_succeeds_after_cooldown() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let a1 = Address::generate(&env);
     let s1 = Address::generate(&env);
     client.transfer_admin(&admin, &sec_admin, &a1, &s1);
@@ -15036,7 +15036,7 @@ fn test_transfer_admin_succeeds_after_cooldown() {
 #[test]
 fn test_transfer_admin_first_call_never_blocked() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let a = Address::generate(&env);
     let s = Address::generate(&env);
     // First-ever call — no LastAdminTransferLedger stored; must succeed.
@@ -15046,7 +15046,7 @@ fn test_transfer_admin_first_call_never_blocked() {
 #[test]
 fn test_paused_course_can_be_unpaused_by_instructor() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     register_and_approve_course(
         &env,
         &client,
@@ -15085,7 +15085,7 @@ fn test_paused_course_can_be_unpaused_by_instructor() {
 #[should_panic(expected = "Error(Contract, #11)")]
 fn test_register_course_rejects_zero_content_hash() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.register_course(
         &instructor,
@@ -15102,7 +15102,7 @@ fn test_register_course_rejects_zero_content_hash() {
 #[test]
 fn test_register_course_accepts_non_zero_content_hash() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let non_zero_hash = BytesN::from_array(&env, &[1u8; 32]);
     client.register_course(
@@ -15124,7 +15124,7 @@ fn test_register_course_accepts_non_zero_content_hash() {
 #[test]
 fn test_withdraw_tokens_requires_both_admins() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Fund the contract with tokens
     let token_client = token::StellarAssetClient::new(&env, &token_id);
@@ -15143,7 +15143,7 @@ fn test_withdraw_tokens_requires_both_admins() {
 #[should_panic(expected = "Error(Contract, #2)")]
 fn test_withdraw_tokens_rejects_single_admin() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let destination = Address::generate(&env);
     let other = Address::generate(&env);
@@ -15158,7 +15158,7 @@ fn test_withdraw_tokens_rejects_single_admin() {
 #[test]
 fn test_mark_completed_extends_enrollment_and_course_ttl() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let course_id = String::from_str(&env, "COURSE-TTL-TEST");
     let student = Address::generate(&env);
@@ -15195,7 +15195,7 @@ fn test_mark_completed_extends_enrollment_and_course_ttl() {
 #[test]
 fn test_issue_certificate_extends_enrollment_ttl() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let course_id = String::from_str(&env, "COURSE-CERT-TTL");
     let student = Address::generate(&env);
@@ -15261,7 +15261,7 @@ fn revocation_challenge_ttl(env: &Env, contract_id: &Address, cert_id: &String) 
 #[test]
 fn test_extend_certificate_ttl_keeps_certificate_live() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let course_id = String::from_str(&env, "COURSE-CERT-BUMP");
     let student = Address::generate(&env);
@@ -15300,11 +15300,11 @@ fn test_extend_certificate_ttl_keeps_certificate_live() {
         l.sequence_number += 400_000;
     });
     assert!(
-        certificate_ttl(&env, &contract_id, &cert_id) < HamplardContract::PERSISTENT_TTL_THRESHOLD
+        certificate_ttl(&env, &contract_id, &cert_id) < StellarSkillsContract::PERSISTENT_TTL_THRESHOLD
     );
     assert!(
         revocation_challenge_ttl(&env, &contract_id, &cert_id)
-            < HamplardContract::PERSISTENT_TTL_THRESHOLD
+            < StellarSkillsContract::PERSISTENT_TTL_THRESHOLD
     );
 
     // Permissionless bump: works with no auths mocked
@@ -15313,11 +15313,11 @@ fn test_extend_certificate_ttl_keeps_certificate_live() {
 
     assert_eq!(
         certificate_ttl(&env, &contract_id, &cert_id),
-        HamplardContract::PERSISTENT_TTL_EXTEND_TO
+        StellarSkillsContract::PERSISTENT_TTL_EXTEND_TO
     );
     assert_eq!(
         revocation_challenge_ttl(&env, &contract_id, &cert_id),
-        HamplardContract::PERSISTENT_TTL_EXTEND_TO
+        StellarSkillsContract::PERSISTENT_TTL_EXTEND_TO
     );
 
     // Advance past the original ~6.3M-ledger window; the unresolved dispute
@@ -15335,7 +15335,7 @@ fn test_extend_certificate_ttl_keeps_certificate_live() {
 #[test]
 fn test_extend_certificate_ttl_missing_certificate_errors() {
     let (env, contract_id, _token_id, _admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let res = client.try_extend_certificate_ttl(&String::from_str(&env, "CERT-DOES-NOT-EXIST"));
     assert!(res.is_err());
@@ -15344,7 +15344,7 @@ fn test_extend_certificate_ttl_missing_certificate_errors() {
 #[test]
 fn test_verify_certificate_extends_ttl_for_valid_certificate() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let course_id = String::from_str(&env, "COURSE-VERIFY-TTL");
     let student = Address::generate(&env);
@@ -15379,20 +15379,20 @@ fn test_verify_certificate_extends_ttl_for_valid_certificate() {
         l.sequence_number += 400_000;
     });
     assert!(
-        certificate_ttl(&env, &contract_id, &cert_id) < HamplardContract::PERSISTENT_TTL_THRESHOLD
+        certificate_ttl(&env, &contract_id, &cert_id) < StellarSkillsContract::PERSISTENT_TTL_THRESHOLD
     );
 
     assert!(client.verify_certificate(&cert_id));
     assert_eq!(
         certificate_ttl(&env, &contract_id, &cert_id),
-        HamplardContract::PERSISTENT_TTL_EXTEND_TO
+        StellarSkillsContract::PERSISTENT_TTL_EXTEND_TO
     );
 }
 
 #[test]
 fn test_course_ttl_extended_with_get_course_allows_enrollment() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let course_id = String::from_str(&env, "COURSE-REF-TTL");
     register_and_approve_course(
@@ -15408,7 +15408,7 @@ fn test_course_ttl_extended_with_get_course_allows_enrollment() {
     // Advance close to the end of the initial TTL window so get_course()
     // triggers a renewal on Course.
     env.ledger().with_mut(|l| {
-        l.sequence_number += HamplardContract::PERSISTENT_TTL_EXTEND_TO - 100;
+        l.sequence_number += StellarSkillsContract::PERSISTENT_TTL_EXTEND_TO - 100;
     });
     assert!(client.get_course(&course_id).is_some());
 
@@ -15430,7 +15430,7 @@ fn test_course_ttl_extended_with_get_course_allows_enrollment() {
 #[test]
 fn test_list_courses_u32_max_limit_does_not_overflow() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let ids = [
         "COURSE-LIST-A",
@@ -15513,9 +15513,9 @@ fn test_list_courses_u32_max_limit_does_not_overflow() {
 #[test]
 fn test_list_courses_clamps_limit_to_max_page_size() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
-    let catalog_len = HamplardContract::MAX_PAGE_SIZE + 10;
+    let catalog_len = StellarSkillsContract::MAX_PAGE_SIZE + 10;
     client.update_max_courses_limit(&admin, &catalog_len);
 
     for i in 0..catalog_len {
@@ -15534,27 +15534,27 @@ fn test_list_courses_clamps_limit_to_max_page_size() {
 
     // A limit above the cap is silently clamped rather than copying the
     // entire remaining catalog in one call.
-    let page = client.list_courses(&0u32, &(HamplardContract::MAX_PAGE_SIZE + 100));
-    assert_eq!(page.len(), HamplardContract::MAX_PAGE_SIZE);
+    let page = client.list_courses(&0u32, &(StellarSkillsContract::MAX_PAGE_SIZE + 100));
+    assert_eq!(page.len(), StellarSkillsContract::MAX_PAGE_SIZE);
     assert_eq!(
         page.get(0).unwrap(),
         String::from_str(&env, "COURSE-PAGE-000")
     );
     assert_eq!(
-        page.get(HamplardContract::MAX_PAGE_SIZE - 1).unwrap(),
+        page.get(StellarSkillsContract::MAX_PAGE_SIZE - 1).unwrap(),
         String::from_str(
             &env,
-            &format!("COURSE-PAGE-{:03}", HamplardContract::MAX_PAGE_SIZE - 1)
+            &format!("COURSE-PAGE-{:03}", StellarSkillsContract::MAX_PAGE_SIZE - 1)
         )
     );
 
-    let rest = client.list_courses(&HamplardContract::MAX_PAGE_SIZE, &u32::MAX);
+    let rest = client.list_courses(&StellarSkillsContract::MAX_PAGE_SIZE, &u32::MAX);
     assert_eq!(rest.len(), 10);
     assert_eq!(
         rest.get(0).unwrap(),
         String::from_str(
             &env,
-            &format!("COURSE-PAGE-{:03}", HamplardContract::MAX_PAGE_SIZE)
+            &format!("COURSE-PAGE-{:03}", StellarSkillsContract::MAX_PAGE_SIZE)
         )
     );
 
@@ -15565,7 +15565,7 @@ fn test_list_courses_clamps_limit_to_max_page_size() {
 #[test]
 fn test_list_courses_empty_catalog_returns_empty_page() {
     let (env, contract_id, _token_id, _admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     assert_eq!(client.list_courses(&0u32, &10u32).len(), 0);
     assert_eq!(client.list_courses(&u32::MAX, &u32::MAX).len(), 0);
@@ -15574,7 +15574,7 @@ fn test_list_courses_empty_catalog_returns_empty_page() {
 #[test]
 fn test_list_courses_offset_past_end_returns_empty_page() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     for id in ["COURSE-LIST-OFFSET-A", "COURSE-LIST-OFFSET-B"] {
         client.register_course(
@@ -15596,7 +15596,7 @@ fn test_list_courses_offset_past_end_returns_empty_page() {
 #[test]
 fn test_list_courses_returns_partial_last_page() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let ids = [
         "COURSE-LIST-PARTIAL-A",
@@ -15629,7 +15629,7 @@ fn test_list_courses_returns_partial_last_page() {
 #[test]
 fn test_list_courses_limit_zero_returns_empty_page() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.register_course(
         &instructor,
@@ -15651,7 +15651,7 @@ fn test_course_list_and_instructor_course_list_ttl_extended_on_read() {
     use soroban_sdk::testutils::storage::Persistent as _;
 
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Reading before any course is registered must not panic when keys are absent.
     assert_eq!(client.list_courses(&0u32, &10u32).len(), 0);
@@ -15678,8 +15678,8 @@ fn test_course_list_and_instructor_course_list_ttl_extended_on_read() {
             .persistent()
             .get_ttl(&DataKey::InstructorCourseList(instructor.clone()))
     });
-    assert!(course_list_ttl_before < HamplardContract::PERSISTENT_TTL_THRESHOLD);
-    assert!(instructor_list_ttl_before < HamplardContract::PERSISTENT_TTL_THRESHOLD);
+    assert!(course_list_ttl_before < StellarSkillsContract::PERSISTENT_TTL_THRESHOLD);
+    assert!(instructor_list_ttl_before < StellarSkillsContract::PERSISTENT_TTL_THRESHOLD);
 
     // list_courses() must extend CourseList TTL.
     let courses = client.list_courses(&0u32, &10u32);
@@ -15690,7 +15690,7 @@ fn test_course_list_and_instructor_course_list_ttl_extended_on_read() {
     });
     assert_eq!(
         course_list_ttl_after_list,
-        HamplardContract::PERSISTENT_TTL_EXTEND_TO
+        StellarSkillsContract::PERSISTENT_TTL_EXTEND_TO
     );
 
     // get_courses_by_instructor() must extend InstructorCourseList TTL.
@@ -15704,7 +15704,7 @@ fn test_course_list_and_instructor_course_list_ttl_extended_on_read() {
     });
     assert_eq!(
         instructor_list_ttl_after,
-        HamplardContract::PERSISTENT_TTL_EXTEND_TO
+        StellarSkillsContract::PERSISTENT_TTL_EXTEND_TO
     );
 
     // list_courses_by_status() must also extend CourseList TTL.
@@ -15712,7 +15712,7 @@ fn test_course_list_and_instructor_course_list_ttl_extended_on_read() {
     let course_list_ttl_before_status = env.as_contract(&contract_id, || {
         env.storage().persistent().get_ttl(&DataKey::CourseList)
     });
-    assert!(course_list_ttl_before_status < HamplardContract::PERSISTENT_TTL_THRESHOLD);
+    assert!(course_list_ttl_before_status < StellarSkillsContract::PERSISTENT_TTL_THRESHOLD);
 
     let active_courses = client.list_courses_by_status(&CourseStatus::Active, &0u32, &10u32);
     assert_eq!(active_courses.len(), 1);
@@ -15722,7 +15722,7 @@ fn test_course_list_and_instructor_course_list_ttl_extended_on_read() {
     });
     assert_eq!(
         course_list_ttl_after_status,
-        HamplardContract::PERSISTENT_TTL_EXTEND_TO
+        StellarSkillsContract::PERSISTENT_TTL_EXTEND_TO
     );
 }
 
@@ -15734,7 +15734,7 @@ fn test_course_list_and_instructor_course_list_ttl_extended_on_read() {
 /// student, and return the enrolled student address.
 fn setup_arbitration(
     env: &Env,
-    client: &HamplardContractClient,
+    client: &StellarSkillsContractClient,
     token_id: &Address,
     admin: &Address,
     instructor: &Address,
@@ -15772,7 +15772,7 @@ fn setup_arbitration(
 #[test]
 fn test_enrollment_accumulates_platform_fee_instead_of_transferring() {
     let (env, contract_id, token_id, admin, _sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     let price: i128 = 1_000_000_000;
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &price);
@@ -15813,7 +15813,7 @@ fn test_enrollment_accumulates_platform_fee_instead_of_transferring() {
 #[test]
 fn test_sweep_platform_fees_sends_accrued_amount_to_treasury() {
     let (env, contract_id, token_id, admin, _sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     let price: i128 = 1_000_000_000;
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &(price * 3));
@@ -15864,7 +15864,7 @@ fn test_sweep_platform_fees_sends_accrued_amount_to_treasury() {
 #[test]
 fn test_arbitration_fee_config_defaults_to_zero() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let config = client.get_arbitration_fee_config(&token_id);
     assert_eq!(config.fee_per_case, 0);
@@ -15874,7 +15874,7 @@ fn test_arbitration_fee_config_defaults_to_zero() {
 #[test]
 fn test_set_arbitration_fee_config_round_trips() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.set_arbitration_fee_config(&admin, &token_id, &7_500_000i128);
     assert_eq!(
@@ -15894,7 +15894,7 @@ fn test_set_arbitration_fee_config_round_trips() {
 #[test]
 fn test_set_arbitration_fee_config_emits_event() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.set_arbitration_fee_config(&admin, &token_id, &4_000_000i128);
 
@@ -15920,7 +15920,7 @@ fn test_set_arbitration_fee_config_emits_event() {
 #[should_panic(expected = "fee_per_case cannot be negative")]
 fn test_set_arbitration_fee_config_rejects_negative_fee() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.set_arbitration_fee_config(&admin, &token_id, &-1i128);
 }
@@ -15929,7 +15929,7 @@ fn test_set_arbitration_fee_config_rejects_negative_fee() {
 #[should_panic(expected = "unauthorized: set_arbitration_fee_config - caller is not admin")]
 fn test_set_arbitration_fee_config_requires_admin() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.set_arbitration_fee_config(&instructor, &token_id, &1_000_000i128);
 }
@@ -15940,7 +15940,7 @@ fn test_set_arbitration_fee_config_requires_admin() {
 #[should_panic(expected = "arbitration fee not configured")]
 fn test_escalate_without_configured_fee_panics() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -15965,7 +15965,7 @@ fn test_escalate_without_configured_fee_panics() {
 #[should_panic(expected = "arbitration fee not configured")]
 fn test_escalate_with_zero_fee_panics() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     client.set_arbitration_fee_config(&admin, &token_id, &0i128);
 
     register_and_approve_course(
@@ -15989,7 +15989,7 @@ fn test_escalate_with_zero_fee_panics() {
 #[should_panic(expected = "course not found")]
 fn test_escalate_unknown_course_panics() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     client.set_arbitration_fee_config(&admin, &token_id, &1_000_000i128);
 
     let caller = Address::generate(&env);
@@ -16001,7 +16001,7 @@ fn test_escalate_unknown_course_panics() {
 #[test]
 fn test_escalation_escrows_fee_in_contract() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
 
     let fee_per_case = 5_000_000i128;
@@ -16052,7 +16052,7 @@ fn test_escalation_escrows_fee_in_contract() {
 #[test]
 fn test_escalation_event_carries_fee_payload() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let fee_per_case = 3_000_000i128;
     let student = setup_arbitration(
@@ -16097,7 +16097,7 @@ fn test_escalation_event_carries_fee_payload() {
 #[test]
 fn test_escalation_creates_retrievable_arbitration_case() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let fee_per_case = 5_000_000i128;
     let course_id_str = "COURSE-ARB-255";
@@ -16139,7 +16139,7 @@ fn test_escalation_creates_retrievable_arbitration_case() {
 #[should_panic(expected = "Error(Contract, #47)")]
 fn test_duplicate_escalation_rejected() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = setup_arbitration(
         &env,
@@ -16163,7 +16163,7 @@ fn test_duplicate_escalation_rejected() {
 #[test]
 fn test_resolve_arbitration_refund_to_student() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let fee_per_case = 5_000_000i128;
     let student = setup_arbitration(
@@ -16198,7 +16198,7 @@ fn test_resolve_arbitration_refund_to_student() {
 #[test]
 fn test_resolve_arbitration_payout_to_instructor() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let fee_per_case = 5_000_000i128;
     let student = setup_arbitration(
@@ -16233,7 +16233,7 @@ fn test_resolve_arbitration_payout_to_instructor() {
 #[test]
 fn test_arbitration_fee_config_is_per_token() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let second_token_admin = Address::generate(&env);
     let second_token_id = env
@@ -16261,7 +16261,7 @@ fn test_arbitration_fee_config_is_per_token() {
 #[test]
 fn test_arbitration_fees_held_tracked_per_token() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let fee_per_case = 5_000_000i128;
     let student = setup_arbitration(
@@ -16295,7 +16295,7 @@ fn test_arbitration_fees_held_tracked_per_token() {
 #[test]
 fn test_arbitration_fee_not_double_counted_on_escalation_and_resolution() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let fee_per_case = 4_000_000i128;
     let student = setup_arbitration(
@@ -16344,7 +16344,7 @@ fn test_arbitration_fee_not_double_counted_on_escalation_and_resolution() {
 #[test]
 fn test_total_liabilities_counts_arbitration_fee_once() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let fee_per_case = 3_000_000i128;
     let student = setup_arbitration(
@@ -16380,7 +16380,7 @@ fn test_total_liabilities_counts_arbitration_fee_once() {
 #[test]
 fn test_withdraw_tokens_preserves_arbitration_fees() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let fee_per_case = 5_000_000i128;
     let student = setup_arbitration(
@@ -16429,7 +16429,7 @@ fn test_withdraw_tokens_preserves_arbitration_fees() {
 #[test]
 fn test_withdraw_tokens_preserves_refund_reserve() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
     let reserve = 10_000_000i128;
     let surplus = 500_000_000i128;
@@ -16468,7 +16468,7 @@ fn test_withdraw_tokens_preserves_refund_reserve() {
 #[should_panic(expected = "unauthorized: caller is not enrolled in or the instructor of course")]
 fn test_escalation_rejects_unrelated_caller() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let fee_per_case = 5_000_000i128;
     let course_id_str = "COURSE-ARB-AUTH-UNRELATED";
@@ -16494,7 +16494,7 @@ fn test_escalation_rejects_unrelated_caller() {
 #[test]
 fn test_escalation_allows_instructor() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let fee_per_case = 5_000_000i128;
     let course_id_str = "COURSE-ARB-AUTH-INSTRUCTOR";
@@ -16523,7 +16523,7 @@ fn test_escalation_allows_instructor() {
 #[test]
 fn test_escalation_allows_historical_student() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let fee_per_case = 5_000_000i128;
     let course_id_str = "COURSE-ARB-AUTH-HISTORICAL";
@@ -16573,7 +16573,7 @@ fn test_escalation_allows_historical_student() {
 #[test]
 fn test_process_refund_archives_enrollment_to_history() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     fund_refund_reserve_for_test(&env, &client, &token_id, 10_000_000_000);
 
     let student = Address::generate(&env);
@@ -16637,7 +16637,7 @@ fn test_process_refund_archives_enrollment_to_history() {
 #[test]
 fn test_archive_course_refund_archives_enrollment_to_history() {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -16717,7 +16717,7 @@ fn test_archive_course_refund_archives_enrollment_to_history() {
 #[test]
 fn test_refund_request_records_deadline_ledger() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -16753,7 +16753,7 @@ fn test_refund_request_records_deadline_ledger() {
 #[test]
 fn test_claim_refund_after_deadline_succeeds() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -16818,7 +16818,7 @@ fn test_claim_refund_after_deadline_succeeds() {
 #[test]
 fn test_blocked_student_cannot_claim_refund() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
     client.set_refund_processing_deadline(&admin, &10u32);
@@ -16859,7 +16859,7 @@ fn test_blocked_student_cannot_claim_refund() {
 #[should_panic(expected = "deadline has not elapsed")]
 fn test_claim_refund_before_deadline_rejected() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -16894,7 +16894,7 @@ fn test_claim_refund_before_deadline_rejected() {
 #[should_panic(expected = "refund request is not pending")]
 fn test_claim_refund_on_already_resolved_rejected() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -16932,7 +16932,7 @@ fn test_claim_refund_on_already_resolved_rejected() {
 #[should_panic(expected = "out of bounds")]
 fn test_set_refund_processing_deadline_below_min_rejected() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     client.set_refund_processing_deadline(&admin, &9u32);
 }
 
@@ -16941,7 +16941,7 @@ fn test_set_refund_processing_deadline_below_min_rejected() {
 #[should_panic(expected = "out of bounds")]
 fn test_set_refund_processing_deadline_above_max_rejected() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     client.set_refund_processing_deadline(&admin, &1_000_001u32);
 }
 
@@ -16950,7 +16950,7 @@ fn test_set_refund_processing_deadline_above_max_rejected() {
 #[test]
 fn test_refund_processing_deadline_defaults_when_unset() {
     let (env, contract_id, _token_id, _admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     assert_eq!(client.get_refund_processing_deadline(), 17_280u32);
 }
 
@@ -16958,7 +16958,7 @@ fn test_refund_processing_deadline_defaults_when_unset() {
 #[should_panic(expected = "Error(Contract, #34)")]
 fn test_re_enroll_rejects_before_enrollment_start_ledger() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
@@ -16993,7 +16993,7 @@ fn test_re_enroll_rejects_before_enrollment_start_ledger() {
 #[test]
 fn test_re_enroll_succeeds_at_enrollment_start_ledger() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
@@ -17083,7 +17083,7 @@ fn test_risk_rules_config_gating_and_saturating_surcharges() {
 #[test]
 fn test_risk_defaults_and_overflow_match_fee_deduction() {
     let (env, contract_id, token_id, admin, _, _, _) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     let amount = 1_000_000_000_001i128;
 
@@ -17095,7 +17095,7 @@ fn test_risk_defaults_and_overflow_match_fee_deduction() {
     assert_eq!(default_quote.risk_surcharge_bps, 0);
     assert_eq!(
         env.as_contract(&contract_id, || {
-            HamplardContract::deduct_fee(&env, &token_id, amount, None, false, false)
+            StellarSkillsContract::deduct_fee(&env, &token_id, amount, None, false, false)
         }),
         (
             amount - default_quote.platform_fee,
@@ -17112,7 +17112,7 @@ fn test_risk_defaults_and_overflow_match_fee_deduction() {
     assert_eq!(quote.platform_fee, amount);
     assert_eq!(
         env.as_contract(&contract_id, || {
-            HamplardContract::deduct_fee(&env, &token_id, amount, None, false, false)
+            StellarSkillsContract::deduct_fee(&env, &token_id, amount, None, false, false)
         }),
         (0, amount)
     );
@@ -17136,7 +17136,7 @@ fn test_risk_defaults_and_overflow_match_fee_deduction() {
 #[should_panic(expected = "withdraw_tokens: cannot withdraw below tracked liabilities")]
 fn test_withdraw_tokens_cannot_drain_unwithdrawn_instructor_earnings() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
 
     let price = 1_000_000_000i128;
@@ -17174,7 +17174,7 @@ fn test_withdraw_tokens_cannot_drain_unwithdrawn_instructor_earnings() {
 #[test]
 fn test_withdraw_tokens_caps_withdrawal_to_surplus_above_liabilities() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
 
     let price = 1_000_000_000i128;
@@ -17240,7 +17240,7 @@ fn test_withdraw_tokens_caps_withdrawal_to_surplus_above_liabilities() {
 #[test]
 fn test_withdraw_earnings_decrements_liability_total_once() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
 
     let price = 1_000_000_000i128;
@@ -17322,7 +17322,7 @@ fn test_withdraw_earnings_decrements_liability_total_once() {
 #[should_panic(expected = "withdraw_tokens: cannot withdraw below tracked liabilities")]
 fn test_withdraw_tokens_cannot_drain_arbitration_fee_liabilities() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let fee_per_case = 5_000_000i128;
     let student = setup_arbitration(
@@ -17354,7 +17354,7 @@ fn test_withdraw_tokens_cannot_drain_arbitration_fee_liabilities() {
 #[test]
 fn test_withdraw_tokens_accounting_lifecycle_with_refunds_and_arbitration() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
 
     let price = 1_000_000_000i128;
@@ -17394,7 +17394,7 @@ fn test_withdraw_tokens_accounting_lifecycle_with_refunds_and_arbitration() {
 #[test]
 fn test_update_default_fee_emits_event_with_old_and_new_fee_and_ledger() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // Initial platform fee is 20%
     assert_eq!(client.get_platform_fee(&admin), 20u32);
@@ -17437,7 +17437,7 @@ fn test_update_default_fee_emits_event_with_old_and_new_fee_and_ledger() {
 #[test]
 fn test_do_complete_payment_and_preview_payment_fee_are_read_only() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     let initial_balance = 1_000_000_000i128;
@@ -17459,7 +17459,7 @@ fn test_do_complete_payment_and_preview_payment_fee_are_read_only() {
 #[test]
 fn test_update_default_fee_emits_fee_updated_event() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let ledger_before = env.ledger().sequence();
     client.update_default_fee(&admin, &15u32);
@@ -17496,7 +17496,7 @@ fn test_update_default_fee_emits_fee_updated_event() {
 #[should_panic(expected = "already enrolled in this course")]
 fn test_enroll_emits_enrollment_failed_event_when_already_enrolled() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -17522,7 +17522,7 @@ fn test_enroll_emits_enrollment_failed_event_when_already_enrolled() {
 #[should_panic(expected = "student is blocked")]
 fn test_enroll_emits_enrollment_failed_event_when_student_blocked() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -17551,7 +17551,7 @@ fn test_enroll_emits_enrollment_failed_event_when_student_blocked() {
 
 fn set_co_instructor_split(
     env: &Env,
-    client: &HamplardContractClient,
+    client: &StellarSkillsContractClient,
     caller: &Address,
     course_id: &str,
     split: &[(Address, u32)],
@@ -17573,7 +17573,7 @@ fn set_co_instructor_split(
 #[test]
 fn test_set_co_instructors_and_credit_split_on_enroll() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -17630,7 +17630,7 @@ fn test_set_co_instructors_and_credit_split_on_enroll() {
 #[test]
 fn test_frozen_co_instructor_blocks_enrollment_until_unfrozen() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -17700,7 +17700,7 @@ fn test_frozen_co_instructor_blocks_enrollment_until_unfrozen() {
 #[test]
 fn test_admin_can_set_co_instructors() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -17740,7 +17740,7 @@ fn test_admin_can_set_co_instructors() {
 #[should_panic(expected = "unauthorized")]
 fn test_set_co_instructors_rejects_unauthorized_caller() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -17767,7 +17767,7 @@ fn test_set_co_instructors_rejects_unauthorized_caller() {
 #[should_panic(expected = "must have the same length")]
 fn test_set_co_instructors_rejects_length_mismatch() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -17797,7 +17797,7 @@ fn test_set_co_instructors_rejects_length_mismatch() {
 #[should_panic(expected = "duplicate co-instructor address")]
 fn test_set_co_instructors_rejects_duplicates() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -17823,7 +17823,7 @@ fn test_set_co_instructors_rejects_duplicates() {
 #[should_panic(expected = "too many co-instructors")]
 fn test_set_co_instructors_rejects_more_than_ten() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -17854,7 +17854,7 @@ fn test_set_co_instructors_rejects_more_than_ten() {
 #[should_panic(expected = "co-instructor share cannot exceed 10000 bps")]
 fn test_set_co_instructors_rejects_single_share_above_10000_bps() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -17879,7 +17879,7 @@ fn test_set_co_instructors_rejects_single_share_above_10000_bps() {
 #[should_panic(expected = "total co-instructor shares cannot exceed 10000 bps")]
 fn test_set_co_instructors_rejects_total_shares_above_10000_bps() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -17907,7 +17907,7 @@ fn test_set_co_instructors_rejects_total_shares_above_10000_bps() {
 #[should_panic(expected = "co-instructors are locked after the first enrollment")]
 fn test_set_co_instructors_locked_after_enrollment() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -17937,7 +17937,7 @@ fn test_set_co_instructors_locked_after_enrollment() {
 #[should_panic(expected = "admin cannot be a co-instructor")]
 fn test_set_co_instructors_rejects_admin() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -17962,7 +17962,7 @@ fn test_set_co_instructors_rejects_admin() {
 #[should_panic(expected = "secondary admin cannot be a co-instructor")]
 fn test_set_co_instructors_rejects_secondary_admin() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -17987,7 +17987,7 @@ fn test_set_co_instructors_rejects_secondary_admin() {
 #[should_panic(expected = "treasury cannot be a co-instructor")]
 fn test_set_co_instructors_rejects_treasury() {
     let (env, contract_id, token_id, admin, _sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -18012,7 +18012,7 @@ fn test_set_co_instructors_rejects_treasury() {
 #[test]
 fn test_set_co_instructors_does_not_activate_without_acceptance() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -18045,7 +18045,7 @@ fn test_set_co_instructors_does_not_activate_without_acceptance() {
 #[test]
 fn test_accept_co_instructor_activates_address() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -18080,7 +18080,7 @@ fn test_accept_co_instructor_activates_address() {
 #[should_panic(expected = "no pending co-instructor invitation")]
 fn test_accept_co_instructor_without_invitation_fails() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -18101,7 +18101,7 @@ fn test_accept_co_instructor_without_invitation_fails() {
 #[test]
 fn test_refund_debits_each_co_instructor_share() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -18185,7 +18185,7 @@ fn test_refund_debits_each_co_instructor_share() {
 #[test]
 fn test_set_co_instructors_unlocked_after_all_enrollments_refunded() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -18239,7 +18239,7 @@ fn test_set_co_instructors_unlocked_after_all_enrollments_refunded() {
 #[test]
 fn test_new_course_has_zero_refund_stats() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -18260,7 +18260,7 @@ fn test_new_course_has_zero_refund_stats() {
 #[test]
 fn test_process_refund_full_updates_course_refund_stats() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student_a = Address::generate(&env);
     let student_b = Address::generate(&env);
@@ -18304,7 +18304,7 @@ fn test_process_refund_full_updates_course_refund_stats() {
 #[test]
 fn test_process_refund_partial_adds_only_refunded_amount() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
@@ -18333,7 +18333,7 @@ fn test_process_refund_partial_adds_only_refunded_amount() {
 #[test]
 fn test_process_refund_rejection_leaves_refund_stats_unchanged() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
@@ -18363,7 +18363,7 @@ fn test_process_refund_rejection_leaves_refund_stats_unchanged() {
 #[test]
 fn test_archive_course_refunds_update_course_refund_stats() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student_a = Address::generate(&env);
     let student_b = Address::generate(&env);
@@ -18404,7 +18404,7 @@ fn test_archive_course_refunds_update_course_refund_stats() {
 #[test]
 fn test_archive_course_incremental_batches_accumulate_refund_stats() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let mut students: std::vec::Vec<Address> = std::vec::Vec::new();
     for _ in 0..5 {
@@ -18459,7 +18459,7 @@ fn test_archive_course_incremental_batches_accumulate_refund_stats() {
 #[test]
 fn test_archive_course_without_refunds_leaves_refund_stats_zero() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -18486,7 +18486,7 @@ fn test_archive_course_without_refunds_leaves_refund_stats_zero() {
 #[test]
 fn test_min_review_delay_accepts_maximum() {
     let (env, contract_id, _, admin, _, _, _) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     client.update_min_review_delay(&admin, &120_960u32);
     assert_eq!(client.get_min_review_delay(), 120_960u32);
 }
@@ -18494,7 +18494,7 @@ fn test_min_review_delay_accepts_maximum() {
 #[test]
 fn test_min_review_delay_rejects_values_above_maximum_without_mutation() {
     let (env, contract_id, _, admin, _, _, _) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     client.update_min_review_delay(&admin, &10u32);
 
     assert!(client
@@ -18516,7 +18516,7 @@ fn test_min_review_delay_rejects_values_above_maximum_without_mutation() {
 #[should_panic(expected = "Error(Contract, #34)")]
 fn test_concurrent_capacity_blocks_enrollment_at_seat_cap() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let course_id = String::from_str(&env, "COURSE-CONCURRENT-CAP");
 
@@ -18566,7 +18566,7 @@ fn test_concurrent_capacity_blocks_enrollment_at_seat_cap() {
 #[test]
 fn test_concurrent_capacity_seat_freed_on_completion_allows_next_student() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let course_id = String::from_str(&env, "COURSE-CONCURRENT-FREE");
 
@@ -18631,7 +18631,7 @@ fn test_concurrent_capacity_seat_freed_on_completion_allows_next_student() {
 #[should_panic(expected = "Error(Contract, #34)")]
 fn test_lifetime_capacity_default_unchanged_counts_completed_students() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let course_id = String::from_str(&env, "COURSE-LIFETIME-CAP");
 
@@ -18691,7 +18691,7 @@ fn test_randomized_token_solvency_after_financial_operations() {
     // Refunds move the platform share out of the treasury contract, which is
     // a nested (non-root) authorization — allow it like the other refund tests do.
     env.mock_all_auths_allowing_non_root_auth();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let asset_client = token::StellarAssetClient::new(&env, &token_id);
 
     let mut instructors = std::vec::Vec::new();
@@ -18918,7 +18918,7 @@ fn test_randomized_token_solvency_after_financial_operations() {
 #[test]
 fn test_treasury_getters_without_pending_update() {
     let (env, contract_id, _token_id, _admin, _sec_admin, treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     assert_eq!(client.get_treasury(), treasury);
     assert_eq!(client.get_pending_treasury(), None);
@@ -18927,7 +18927,7 @@ fn test_treasury_getters_without_pending_update() {
 #[test]
 fn test_treasury_getters_before_and_after_delay() {
     let (env, contract_id, _token_id, admin, sec_admin, treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let new_treasury = Address::generate(&env);
 
     let scheduled_at = env.ledger().sequence();
@@ -18971,7 +18971,7 @@ fn print_budget(env: &Env, label: &str) {
 #[ignore = "benchmark; run with --ignored --nocapture"]
 fn benchmark_enroll_single_course() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -18998,7 +18998,7 @@ fn benchmark_enroll_single_course() {
 #[ignore = "benchmark; run with --ignored --nocapture"]
 fn benchmark_batch_enroll_10_courses() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let mut course_ids = Vec::new(&env);
     for i in 0..10u32 {
@@ -19027,7 +19027,7 @@ fn benchmark_batch_enroll_10_courses() {
 #[ignore = "benchmark; run with --ignored --nocapture"]
 fn benchmark_archive_course_with_10_refunds() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -19061,7 +19061,7 @@ fn benchmark_archive_course_with_10_refunds() {
 #[ignore = "benchmark; run with --ignored --nocapture"]
 fn benchmark_register_course_against_50_course_catalog() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.update_max_courses_limit(&admin, &60u32);
     for i in 0..50u32 {
@@ -19097,7 +19097,7 @@ fn benchmark_register_course_against_50_course_catalog() {
 /// Enroll, complete and issue a certificate; returns its ID.
 fn issue_cert_for_reason_tests(
     env: &Env,
-    client: &HamplardContractClient,
+    client: &StellarSkillsContractClient,
     token_id: &Address,
     admin: &Address,
     instructor: &Address,
@@ -19140,7 +19140,7 @@ fn issue_cert_for_reason_tests(
 #[should_panic(expected = "revocation reason cannot be empty")]
 fn test_revoke_certificate_empty_reason_panics() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let cert_id = issue_cert_for_reason_tests(&env, &client, &token_id, &admin, &instructor);
 
     client.revoke_certificate(&admin, &cert_id, &String::from_str(&env, ""));
@@ -19150,7 +19150,7 @@ fn test_revoke_certificate_empty_reason_panics() {
 #[should_panic(expected = "revocation reason exceeds maximum length")]
 fn test_revoke_certificate_oversize_reason_panics() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let cert_id = issue_cert_for_reason_tests(&env, &client, &token_id, &admin, &instructor);
 
     let too_long = "R".repeat(65);
@@ -19160,7 +19160,7 @@ fn test_revoke_certificate_oversize_reason_panics() {
 #[test]
 fn test_revoke_certificate_reason_at_max_length_accepted() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let cert_id = issue_cert_for_reason_tests(&env, &client, &token_id, &admin, &instructor);
 
     let max_reason = String::from_str(&env, &"R".repeat(64));
@@ -19174,7 +19174,7 @@ fn test_revoke_certificate_reason_at_max_length_accepted() {
 #[test]
 fn test_revoke_certificate_rejected_reason_leaves_certificate_unrevoked() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let cert_id = issue_cert_for_reason_tests(&env, &client, &token_id, &admin, &instructor);
 
     assert!(client
@@ -19192,7 +19192,7 @@ fn test_revoke_certificate_rejected_reason_leaves_certificate_unrevoked() {
 #[test]
 fn test_frozen_instructor_cannot_withdraw_until_unfrozen() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -19238,7 +19238,7 @@ fn test_frozen_instructor_cannot_withdraw_until_unfrozen() {
 #[test]
 fn test_instructor_lifetime_earnings_is_net_across_withdraw_and_refund() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
 
@@ -19300,7 +19300,7 @@ fn test_instructor_lifetime_earnings_is_net_across_withdraw_and_refund() {
 #[test]
 fn test_expired_enrollment_does_not_release_capacity_slot() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let first_student = Address::generate(&env);
     let second_student = Address::generate(&env);
     let asset_client = token::StellarAssetClient::new(&env, &token_id);
@@ -19349,7 +19349,7 @@ fn test_expired_enrollment_does_not_release_capacity_slot() {
 #[test]
 fn test_enrollment_writes_course_stats_without_rewriting_course() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -19407,7 +19407,7 @@ fn test_enrollment_writes_course_stats_without_rewriting_course() {
 #[test]
 fn test_expired_enrollment_can_re_enroll_and_is_archived() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
 
@@ -19461,7 +19461,7 @@ fn test_expired_enrollment_can_re_enroll_and_is_archived() {
 #[test]
 fn test_expired_enrollment_still_blocks_enroll_and_mark_completed() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
 
@@ -19506,7 +19506,7 @@ fn test_expired_enrollment_still_blocks_enroll_and_mark_completed() {
 #[test]
 fn test_targeted_auth_enroll_requires_only_student() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -19549,8 +19549,8 @@ fn test_targeted_auth_enroll_requires_only_student() {
 #[test]
 fn test_targeted_auth_init_requires_both_admins() {
     let env = Env::default();
-    let contract_id = env.register(HamplardContract, ());
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let contract_id = env.register(StellarSkillsContract, ());
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let admin = Address::generate(&env);
     let secondary_admin = Address::generate(&env);
     let treasury = Address::generate(&env);
@@ -19596,8 +19596,8 @@ fn test_targeted_auth_init_requires_both_admins() {
 #[should_panic]
 fn test_init_rejects_missing_secondary_admin_auth() {
     let env = Env::default();
-    let contract_id = env.register(HamplardContract, ());
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let contract_id = env.register(StellarSkillsContract, ());
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let admin = Address::generate(&env);
     let secondary_admin = Address::generate(&env);
     let treasury = Address::generate(&env);
@@ -19636,7 +19636,7 @@ fn test_init_rejects_missing_secondary_admin_auth() {
 #[test]
 fn test_targeted_auth_course_lifecycle_entrypoints() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let course_id = String::from_str(&env, "COURSE-AUTH-LIFECYCLE");
     let content_hash = BytesN::from_array(&env, &[1u8; 32]);
 
@@ -19895,7 +19895,7 @@ fn test_targeted_auth_course_lifecycle_entrypoints() {
 #[test]
 fn test_targeted_auth_mark_completed_without_evidence_requires_student() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -19951,7 +19951,7 @@ fn test_targeted_auth_mark_completed_without_evidence_requires_student() {
 #[test]
 fn test_targeted_auth_transfer_course_requires_instructor_and_admin() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,
@@ -19993,7 +19993,7 @@ fn test_targeted_auth_transfer_course_requires_instructor_and_admin() {
 #[test]
 fn test_targeted_auth_completion_and_certificate_entrypoints() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -20107,7 +20107,7 @@ fn test_targeted_auth_completion_and_certificate_entrypoints() {
 #[test]
 fn test_targeted_auth_admin_config_entrypoints() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let approver = Address::generate(&env);
     let blocked_student = Address::generate(&env);
 
@@ -20354,7 +20354,7 @@ fn test_targeted_auth_admin_config_entrypoints() {
 #[test]
 fn test_targeted_auth_multi_admin_entrypoints() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -20483,7 +20483,7 @@ fn test_targeted_auth_multi_admin_entrypoints() {
 #[test]
 fn test_targeted_auth_student_entrypoints() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
 
@@ -20630,7 +20630,7 @@ fn test_targeted_auth_student_entrypoints() {
 #[test]
 fn test_targeted_auth_refund_and_arbitration_entrypoints() {
     let (env, contract_id, token_id, admin, _sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
 
@@ -20789,7 +20789,7 @@ fn test_targeted_auth_refund_and_arbitration_entrypoints() {
 #[test]
 fn test_targeted_auth_archive_with_refunds_requires_both_admins_and_treasury() {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let student_a = Address::generate(&env);
     let student_b = Address::generate(&env);
     let asset_client = token::StellarAssetClient::new(&env, &token_id);
@@ -20885,7 +20885,7 @@ fn test_targeted_auth_archive_with_refunds_requires_both_admins_and_treasury() {
 #[test]
 fn test_set_risk_fee_config_accepts_valid_and_boundary_values() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.set_risk_fee_config(&admin, &500u32, &500_000_000i128, &700u32, &900u32);
 
@@ -20898,7 +20898,7 @@ fn test_set_risk_fee_config_accepts_valid_and_boundary_values() {
 #[should_panic(expected = "large_payment_surcharge_bps cannot exceed 10000")]
 fn test_set_risk_fee_config_rejects_large_payment_surcharge_above_max() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     client.set_risk_fee_config(&admin, &10_001u32, &0i128, &0u32, &0u32);
 }
 
@@ -20906,7 +20906,7 @@ fn test_set_risk_fee_config_rejects_large_payment_surcharge_above_max() {
 #[should_panic(expected = "new_customer_surcharge_bps cannot exceed 10000")]
 fn test_set_risk_fee_config_rejects_new_customer_surcharge_above_max() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     client.set_risk_fee_config(&admin, &0u32, &0i128, &10_001u32, &0u32);
 }
 
@@ -20914,7 +20914,7 @@ fn test_set_risk_fee_config_rejects_new_customer_surcharge_above_max() {
 #[should_panic(expected = "btc_eth_surcharge_bps cannot exceed 10000")]
 fn test_set_risk_fee_config_rejects_btc_eth_surcharge_above_max() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     client.set_risk_fee_config(&admin, &0u32, &0i128, &0u32, &10_001u32);
 }
 
@@ -20922,7 +20922,7 @@ fn test_set_risk_fee_config_rejects_btc_eth_surcharge_above_max() {
 #[should_panic(expected = "fee plus risk surcharges cannot exceed 10000 bps")]
 fn test_set_risk_fee_config_rejects_combined_total_above_max() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     // 2000 (default fee) + 8001 = 10001 bps.
     client.set_risk_fee_config(&admin, &4000u32, &0i128, &2000u32, &2001u32);
 }
@@ -20930,7 +20930,7 @@ fn test_set_risk_fee_config_rejects_combined_total_above_max() {
 #[test]
 fn test_update_default_fee_rechecks_risk_surcharge_limit() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     client.set_risk_fee_config(&admin, &8000u32, &0i128, &0u32, &0u32);
 
     assert!(client.try_update_default_fee(&admin, &21u32).is_err());
@@ -20940,7 +20940,7 @@ fn test_update_default_fee_rechecks_risk_surcharge_limit() {
 #[test]
 fn test_set_fee_config_rechecks_risk_surcharge_limit() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     client.set_risk_fee_config(&admin, &6000u32, &0i128, &1000u32, &1000u32);
     client.set_fee_config(&admin, &token_id, &2000u32);
 
@@ -20953,7 +20953,7 @@ fn test_set_fee_config_rechecks_risk_surcharge_limit() {
 #[test]
 fn test_set_risk_fee_config_rejected_values_leave_config_unchanged() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.set_risk_fee_config(&admin, &500u32, &500_000_000i128, &700u32, &900u32);
     assert!(client
@@ -20964,7 +20964,7 @@ fn test_set_risk_fee_config_rejected_values_leave_config_unchanged() {
         .is_err());
 
     env.as_contract(&contract_id, || {
-        let cfg = HamplardContract::get_risk_fee_config(env.clone());
+        let cfg = StellarSkillsContract::get_risk_fee_config(env.clone());
         assert_eq!(cfg.large_payment_surcharge_bps, 500);
         assert_eq!(cfg.new_customer_surcharge_bps, 700);
         assert_eq!(cfg.btc_eth_surcharge_bps, 900);
@@ -20981,7 +20981,7 @@ fn setup_custom_fee_split(
     price: i128,
 ) -> (Env, Address, Address, Address, Address, Address, Address) {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     client.set_fee_config(&admin, &token_id, &1200u32);
     client.set_risk_config_enabled(&admin, &true);
     client.set_risk_fee_config(&admin, &500u32, &500_000_000i128, &0u32, &0u32);
@@ -21010,7 +21010,7 @@ fn test_process_refund_reverses_exact_split_with_fee_config_and_risk() {
     let price: i128 = 1_000_000_000;
     let (env, contract_id, token_id, admin, _sec_admin, treasury, instructor) =
         setup_custom_fee_split(price);
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
     let course_id = String::from_str(&env, "COURSE-SPLIT");
 
@@ -21049,7 +21049,7 @@ fn test_process_refund_partial_uses_charged_split_ratio() {
     let price: i128 = 1_000_000_000;
     let (env, contract_id, token_id, admin, _sec_admin, treasury, instructor) =
         setup_custom_fee_split(price);
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
     let course_id = String::from_str(&env, "COURSE-SPLIT");
 
@@ -21078,7 +21078,7 @@ fn test_archive_course_refund_reverses_exact_split_with_fee_config_and_risk() {
     let price: i128 = 1_000_000_000;
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) =
         setup_custom_fee_split(price);
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
     let course_id = String::from_str(&env, "COURSE-SPLIT");
 
@@ -21105,7 +21105,7 @@ fn test_archive_course_refund_resolves_pending_refund_request() {
     let price: i128 = 1_000_000_000;
     let (env, contract_id, token_id, admin, sec_admin, _treasury, _instructor) =
         setup_custom_fee_split(price);
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let course_id = String::from_str(&env, "COURSE-SPLIT");
 
     let student = Address::generate(&env);
@@ -21133,7 +21133,7 @@ fn test_re_enroll_then_refund_reverses_exact_split_with_fee_config_and_risk() {
     let price: i128 = 1_000_000_000;
     let (env, contract_id, token_id, admin, _sec_admin, treasury, instructor) =
         setup_custom_fee_split(price);
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
     let course_id = String::from_str(&env, "COURSE-SPLIT");
 
@@ -21180,7 +21180,7 @@ fn setup_pending_refund(
     Address,
 ) {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     register_and_approve_course(
         &env,
         &client,
@@ -21212,7 +21212,7 @@ fn test_process_refund_succeeds_with_only_admin_auth() {
     let price: i128 = 1_000_000_000;
     let (env, contract_id, token_id, admin, _sec_admin, treasury, instructor, student) =
         setup_pending_refund(price);
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
     let course_id = String::from_str(&env, "COURSE-RESERVE");
     let platform_fee = price * 20 / 100;
@@ -21266,7 +21266,7 @@ fn test_archive_course_refund_succeeds_with_only_admin_auths() {
     let price: i128 = 1_000_000_000;
     let (env, contract_id, token_id, admin, sec_admin, treasury, _instructor, student) =
         setup_pending_refund(price);
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
     let course_id = String::from_str(&env, "COURSE-RESERVE");
     let platform_fee = price * 20 / 100;
@@ -21318,7 +21318,7 @@ fn test_process_refund_requires_funded_refund_reserve() {
     let price: i128 = 1_000_000_000;
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor, student) =
         setup_pending_refund(price);
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let course_id = String::from_str(&env, "COURSE-RESERVE");
 
     client.process_refund(&admin, &student, &course_id, &true, &None);
@@ -21327,7 +21327,7 @@ fn test_process_refund_requires_funded_refund_reserve() {
 #[test]
 fn test_fund_refund_reserve_requires_funder_auth() {
     let (env, contract_id, token_id, _admin, _sec_admin, treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     token::StellarAssetClient::new(&env, &token_id).mint(&treasury, &1_000);
 
     // No authorisation at all: the call must be rejected.
@@ -21343,7 +21343,7 @@ fn test_fund_refund_reserve_requires_funder_auth() {
 #[should_panic(expected = "refund reserve amount must be greater than zero")]
 fn test_fund_refund_reserve_rejects_non_positive_amount() {
     let (env, contract_id, token_id, _admin, _sec_admin, treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     client.fund_refund_reserve(&treasury, &token_id, &0);
 }
 
@@ -21357,7 +21357,7 @@ fn test_fund_refund_reserve_rejects_non_positive_amount() {
 #[test]
 fn test_finalize_treasury_update_before_effective_is_noop() {
     let (env, contract_id, token_id, admin, sec_admin, treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let new_treasury = Address::generate(&env);
     client.update_treasury(&admin, &sec_admin, &new_treasury);
@@ -21385,7 +21385,7 @@ fn test_finalize_treasury_update_before_effective_is_noop() {
 #[test]
 fn test_finalize_treasury_update_at_effective_ledger() {
     let (env, contract_id, token_id, admin, sec_admin, old_treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let new_treasury = Address::generate(&env);
     client.update_treasury(&admin, &sec_admin, &new_treasury);
@@ -21424,7 +21424,7 @@ fn test_finalize_treasury_update_at_effective_ledger() {
 #[test]
 fn test_finalize_treasury_update_after_effective_ledger() {
     let (env, contract_id, token_id, admin, sec_admin, _old_treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let new_treasury = Address::generate(&env);
     client.update_treasury(&admin, &sec_admin, &new_treasury);
@@ -21465,7 +21465,7 @@ fn test_finalize_treasury_update_after_effective_ledger() {
 #[test]
 fn test_enroll_routes_fee_to_new_treasury_after_effective_ledger() {
     let (env, contract_id, token_id, admin, sec_admin, old_treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
 
     let price: i128 = 1_000_000_000;
@@ -21528,7 +21528,7 @@ fn test_enroll_routes_fee_to_new_treasury_after_effective_ledger() {
 #[test]
 fn test_enroll_price_guard_equal_price_succeeds() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
@@ -21553,7 +21553,7 @@ fn test_enroll_price_guard_equal_price_succeeds() {
 #[test]
 fn test_enroll_price_guard_lower_price_succeeds() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
@@ -21582,7 +21582,7 @@ fn test_enroll_price_guard_lower_price_succeeds() {
 #[should_panic(expected = "exceeds maximum accepted price")]
 fn test_enroll_price_guard_higher_price_reverts() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
@@ -21607,7 +21607,7 @@ fn test_enroll_price_guard_higher_price_reverts() {
 #[should_panic(expected = "exceeds maximum accepted price")]
 fn test_enroll_price_guard_reverts_after_price_increase() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
@@ -21637,7 +21637,7 @@ fn test_enroll_price_guard_reverts_after_price_increase() {
 #[should_panic(expected = "exceeds maximum accepted price")]
 fn test_batch_enroll_price_guard_reverts_when_any_course_exceeds_limit() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
@@ -21673,7 +21673,7 @@ fn test_batch_enroll_price_guard_reverts_when_any_course_exceeds_limit() {
 #[test]
 fn test_batch_enroll_price_guard_accepts_when_max_covers_all() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
@@ -21713,7 +21713,7 @@ fn test_batch_enroll_price_guard_accepts_when_max_covers_all() {
 #[should_panic(expected = "exceeds maximum accepted price")]
 fn test_re_enroll_price_guard_reverts_after_price_increase() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
@@ -21747,7 +21747,7 @@ fn test_re_enroll_price_guard_reverts_after_price_increase() {
 #[test]
 fn test_re_enroll_price_guard_allows_matching_max_price() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &10_000_000_000);
@@ -21792,7 +21792,7 @@ fn test_re_enroll_price_guard_allows_matching_max_price() {
 #[test]
 fn test_reject_then_resubmit_inside_window_succeeds() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -21844,7 +21844,7 @@ fn test_reject_then_resubmit_inside_window_succeeds() {
 #[should_panic(expected = "refund window has closed for resubmission")]
 fn test_reject_then_resubmit_outside_window_fails() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -21881,7 +21881,7 @@ fn test_reject_then_resubmit_outside_window_fails() {
 #[should_panic(expected = "cannot mark completed while refund request is pending")]
 fn test_mark_completed_rejects_pending_refund_request() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -21913,7 +21913,7 @@ fn test_mark_completed_rejects_pending_refund_request() {
 #[should_panic(expected = "refund request already exists")]
 fn test_pending_request_blocks_second_request() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &100_000_000_000);
@@ -21943,7 +21943,7 @@ fn test_pending_request_blocks_second_request() {
 #[test]
 fn test_list_courses_by_status_active_only_and_paginated() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // A, B, C, D active; E pending; F rejected; G paused.
     for id in ["CBS-A", "CBS-B", "CBS-C", "CBS-D", "CBS-G"] {
@@ -22017,7 +22017,7 @@ fn test_list_courses_by_status_active_only_and_paginated() {
 #[test]
 fn test_list_courses_by_status_clamps_limit_and_empty_catalog() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     assert_eq!(
         client
@@ -22048,7 +22048,7 @@ fn test_list_courses_by_status_clamps_limit_and_empty_catalog() {
 #[should_panic]
 fn test_set_enrollment_start_ledger_rejected_course_panics() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let course_id = String::from_str(&env, "COURSE-REJECTED-ENROLL-START");
 
     client.register_course(
@@ -22072,7 +22072,7 @@ fn test_set_enrollment_start_ledger_rejected_course_panics() {
 #[test]
 fn test_get_course_terms_preserves_version_snapshots() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let course_id = String::from_str(&env, "COURSE-TERMS-V");
     let v1_price = 100_000_000i128;
@@ -22140,7 +22140,7 @@ fn test_get_course_terms_preserves_version_snapshots() {
 #[should_panic(expected = "Error(Contract, #")]
 fn test_process_refund_rejected_when_enrollment_completed_after_request() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let asset_client = token::StellarAssetClient::new(&env, &token_id);
 
     let student = Address::generate(&env);
@@ -22185,7 +22185,7 @@ fn test_process_refund_rejected_when_enrollment_completed_after_request() {
 #[test]
 fn test_instructor_stats_total_students_decremented_on_process_refund() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let asset_client = token::StellarAssetClient::new(&env, &token_id);
 
     let student = Address::generate(&env);
@@ -22229,7 +22229,7 @@ fn test_instructor_stats_total_students_decremented_on_process_refund() {
 #[test]
 fn test_instructor_stats_total_students_decremented_on_archive_refund() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let asset_client = token::StellarAssetClient::new(&env, &token_id);
 
     let student = Address::generate(&env);
@@ -22280,7 +22280,7 @@ fn test_instructor_stats_total_students_decremented_on_archive_refund() {
 #[test]
 fn test_refund_uses_new_treasury_after_pending_treasury_matures() {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
     let asset_client = token::StellarAssetClient::new(&env, &token_id);
 
@@ -22319,7 +22319,7 @@ fn test_refund_uses_new_treasury_after_pending_treasury_matures() {
     // Advance past both the treasury delay and the refund processing deadline
     // so the student can self-approve via claim_refund (hits apply_refund_approval).
     env.ledger().with_mut(|l| {
-        l.sequence_number += HamplardContract::TREASURY_UPDATE_DELAY_LEDGERS + 10_000;
+        l.sequence_number += StellarSkillsContract::TREASURY_UPDATE_DELAY_LEDGERS + 10_000;
     });
 
     // Student self-approves — this takes the apply_refund_approval path.
@@ -22342,7 +22342,7 @@ fn test_refund_uses_new_treasury_after_pending_treasury_matures() {
 #[test]
 fn test_get_instructor_earning_tokens_tracks_credit_debit_and_withdrawal() {
     let (env, contract_id, token_id, admin, _sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_admin_client = token::StellarAssetClient::new(&env, &token_id);
 
     // Initially empty
@@ -22409,7 +22409,7 @@ fn test_get_instructor_earning_tokens_tracks_credit_debit_and_withdrawal() {
 #[test]
 fn test_platform_fees_collected_tracks_enrollments_and_refunds() {
     let (env, contract_id, token_id, admin, _sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_admin_client = token::StellarAssetClient::new(&env, &token_id);
 
     assert_eq!(client.get_platform_fees_collected(&token_id), 0);
@@ -22454,7 +22454,7 @@ fn test_platform_fees_collected_tracks_enrollments_and_refunds() {
 #[test]
 fn test_issue_660_archive_course_single_payout_and_stats_update() {
     let (env, contract_id, token_id, admin, sec_admin, treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
     let asset_client = token::StellarAssetClient::new(&env, &token_id);
 
@@ -22579,7 +22579,7 @@ fn test_issue_660_archive_course_single_payout_and_stats_update() {
 #[test]
 fn test_issue_660_archive_course_none_refund_students_no_payout() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let token_client = token::Client::new(&env, &token_id);
     let asset_client = token::StellarAssetClient::new(&env, &token_id);
 
@@ -22626,14 +22626,14 @@ fn test_issue_660_archive_course_none_refund_students_no_payout() {
 #[should_panic(expected = "Error(Contract, #3)")]
 fn test_accept_admin_rejects_expired_proposal() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let new_admin = Address::generate(&env);
     let new_sec = Address::generate(&env);
     client.transfer_admin(&admin, &sec_admin, &new_admin, &new_sec);
 
     env.ledger().with_mut(|l| {
-        l.sequence_number += HamplardContract::ADMIN_PROPOSAL_VALIDITY_LEDGERS;
+        l.sequence_number += StellarSkillsContract::ADMIN_PROPOSAL_VALIDITY_LEDGERS;
     });
 
     client.accept_admin(&new_admin, &new_sec);
@@ -22642,14 +22642,14 @@ fn test_accept_admin_rejects_expired_proposal() {
 #[test]
 fn test_accept_admin_within_window_still_succeeds() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let new_admin = Address::generate(&env);
     let new_sec = Address::generate(&env);
     client.transfer_admin(&admin, &sec_admin, &new_admin, &new_sec);
 
     env.ledger().with_mut(|l| {
-        l.sequence_number += HamplardContract::ADMIN_PROPOSAL_VALIDITY_LEDGERS - 1;
+        l.sequence_number += StellarSkillsContract::ADMIN_PROPOSAL_VALIDITY_LEDGERS - 1;
     });
     client.accept_admin(&new_admin, &new_sec);
 
@@ -22660,7 +22660,7 @@ fn test_accept_admin_within_window_still_succeeds() {
 #[test]
 fn test_verify_certificate_for_checks_ownership_and_validity() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     let other = Address::generate(&env);
@@ -22705,7 +22705,7 @@ fn test_verify_certificate_for_checks_ownership_and_validity() {
 #[should_panic(expected = "Error(Contract, #31)")]
 fn test_issue_certificate_rejects_blocked_student() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -22745,7 +22745,7 @@ fn test_issue_certificate_rejects_blocked_student() {
 #[test]
 fn test_renew_certificate_extends_expiry_and_emits_event() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -22806,7 +22806,7 @@ fn test_renew_certificate_extends_expiry_and_emits_event() {
 #[should_panic(expected = "Error(Contract, #44)")]
 fn test_renew_certificate_rejects_revoked_certificate() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let student = Address::generate(&env);
     token::StellarAssetClient::new(&env, &token_id).mint(&student, &1_000_000_000);
@@ -22848,7 +22848,7 @@ fn test_renew_certificate_rejects_revoked_certificate() {
 #[test]
 fn test_refund_reserve_approved_funding_accumulates() {
     let (env, contract_id, token_id, _admin, _sec_admin, funder, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     token::StellarAssetClient::new(&env, &token_id).mint(&funder, &1_000);
     client.fund_refund_reserve(&funder, &token_id, &400);
     client.fund_refund_reserve(&funder, &token_id, &600);
@@ -22863,14 +22863,14 @@ fn test_refund_reserve_approved_funding_accumulates() {
 #[test]
 fn test_refund_reserve_rejects_unapproved_before_token_call() {
     let (env, contract_id, _token_id, _admin, _sec_admin, funder, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     // This address has no token contract: reaching transfer would yield a host
     // error instead of the precise whitelist error asserted below.
     let unapproved = Address::generate(&env);
     assert_eq!(
         client.try_fund_refund_reserve(&funder, &unapproved, &1),
         Err(Ok(soroban_sdk::Error::from_contract_error(
-            HamplardError::TokenNotApproved as u32,
+            StellarSkillsError::TokenNotApproved as u32,
         )))
     );
     assert_eq!(client.get_refund_reserve(&unapproved), 0);
@@ -22879,14 +22879,14 @@ fn test_refund_reserve_rejects_unapproved_before_token_call() {
 #[test]
 fn test_refund_reserve_removed_token_preserves_balances() {
     let (env, contract_id, token_id, admin, _sec_admin, funder, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     token::StellarAssetClient::new(&env, &token_id).mint(&funder, &1_000);
     client.fund_refund_reserve(&funder, &token_id, &400);
     client.remove_approved_token(&admin, &token_id);
     assert_eq!(
         client.try_fund_refund_reserve(&funder, &token_id, &600),
         Err(Ok(soroban_sdk::Error::from_contract_error(
-            HamplardError::TokenNotApproved as u32,
+            StellarSkillsError::TokenNotApproved as u32,
         )))
     );
     assert_eq!(client.get_refund_reserve(&token_id), 400);
@@ -22905,18 +22905,18 @@ fn test_refund_reserve_debit_renews_ttl_at_threshold() {
         let price = 1_000_000_000;
         let (env, contract_id, token_id, admin, _sec_admin, _treasury, _instructor, student) =
             setup_pending_refund(price);
-        let client = HamplardContractClient::new(&env, &contract_id);
+        let client = StellarSkillsContractClient::new(&env, &contract_id);
         let fee = price * 20 / 100;
         fund_refund_reserve_for_test(&env, &client, &token_id, fee + remaining);
         let key = DataKey2::RefundReserve(token_id.clone());
         let initial_ttl =
             env.as_contract(&contract_id, || env.storage().persistent().get_ttl(&key));
-        let advance = initial_ttl - HamplardContract::PERSISTENT_TTL_THRESHOLD;
+        let advance = initial_ttl - StellarSkillsContract::PERSISTENT_TTL_THRESHOLD;
         env.ledger()
             .with_mut(|ledger| ledger.sequence_number += advance);
         assert_eq!(
             env.as_contract(&contract_id, || env.storage().persistent().get_ttl(&key)),
-            HamplardContract::PERSISTENT_TTL_THRESHOLD
+            StellarSkillsContract::PERSISTENT_TTL_THRESHOLD
         );
         client.process_refund(
             &admin,
@@ -22929,7 +22929,7 @@ fn test_refund_reserve_debit_renews_ttl_at_threshold() {
         assert_eq!(token::Client::new(&env, &token_id).balance(&student), price);
         assert_eq!(
             env.as_contract(&contract_id, || env.storage().persistent().get_ttl(&key)),
-            HamplardContract::PERSISTENT_TTL_EXTEND_TO
+            StellarSkillsContract::PERSISTENT_TTL_EXTEND_TO
         );
     }
 }
@@ -22937,7 +22937,7 @@ fn test_refund_reserve_debit_renews_ttl_at_threshold() {
 #[test]
 fn test_leave_waitlist_persists_remaining_students() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let course_id = String::from_str(&env, "COURSE-WAITLIST-REMAINING");
 
     register_and_approve_course(
@@ -22969,7 +22969,7 @@ fn test_leave_waitlist_persists_remaining_students() {
 #[test]
 fn test_leave_waitlist_removes_key_when_empty() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let course_id = String::from_str(&env, "COURSE-WAITLIST-EMPTY");
 
     register_and_approve_course(
@@ -22997,7 +22997,7 @@ fn test_leave_waitlist_removes_key_when_empty() {
 #[test]
 fn test_moderator_can_approve_course() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let moderator = Address::generate(&env);
     let course_id = String::from_str(&env, "COURSE-MODERATOR-APPROVE");
 
@@ -23025,7 +23025,7 @@ fn test_moderator_can_approve_course() {
 #[test]
 fn test_moderator_can_reject_course() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let moderator = Address::generate(&env);
     let course_id = String::from_str(&env, "COURSE-MODERATOR-REJECT");
 
@@ -23055,7 +23055,7 @@ fn test_moderator_can_reject_course() {
 #[test]
 fn test_expired_admin_approve_fails_but_moderator_approve_succeeds() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let moderator = Address::generate(&env);
     let course_id = String::from_str(&env, "COURSE-MODERATOR-EXPIRY");
     let expiry = env.ledger().sequence() + 10;
@@ -23087,7 +23087,7 @@ fn test_expired_admin_approve_fails_but_moderator_approve_succeeds() {
 #[should_panic(expected = "Error(Contract, #3)")]
 fn test_expired_admin_cannot_approve_course() {
     let (env, contract_id, token_id, admin, sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let course_id = String::from_str(&env, "COURSE-ADMIN-EXPIRED");
     let expiry = env.ledger().sequence() + 17_280;
 
@@ -23111,7 +23111,7 @@ fn test_expired_admin_cannot_approve_course() {
 #[test]
 fn test_debit_arbitration_fees_held_isolated() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     let fee_per_case = 5_000_000i128;
     let student = setup_arbitration(
@@ -23148,7 +23148,7 @@ fn test_debit_arbitration_fees_held_isolated() {
 #[test]
 fn test_course_id_keeps_caller_casing_and_spaces() {
     let (env, contract_id, token_id, _admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let course_id = String::from_str(&env, "ABC 101");
 
     let registered_id = client.register_course(
@@ -23170,7 +23170,7 @@ fn test_course_id_keeps_caller_casing_and_spaces() {
 #[should_panic]
 fn test_admin_expiry_rejects_too_short_a_recovery_window() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.set_admin_expiry(&admin, &sec_admin, &Some(env.ledger().sequence() + 1));
 }
@@ -23179,7 +23179,7 @@ fn test_admin_expiry_rejects_too_short_a_recovery_window() {
 #[should_panic]
 fn test_admin_expiry_rejects_delay_above_maximum() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.set_admin_expiry(
         &admin,
@@ -23191,7 +23191,7 @@ fn test_admin_expiry_rejects_delay_above_maximum() {
 #[test]
 fn test_expired_admin_pair_can_recover_through_transfer() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
     let expiry = env.ledger().sequence() + 17_280;
     client.set_admin_expiry(&admin, &sec_admin, &Some(expiry));
 
@@ -23211,7 +23211,7 @@ fn test_expired_admin_pair_can_recover_through_transfer() {
 #[should_panic]
 fn test_upgrade_timelock_rejects_zero() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.set_upgrade_timelock(&admin, &sec_admin, &0u32);
 }
@@ -23219,7 +23219,7 @@ fn test_upgrade_timelock_rejects_zero() {
 #[test]
 fn test_upgrade_timelock_accepts_minimum_review_window() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.set_upgrade_timelock(&admin, &sec_admin, &17_280u32);
     assert_eq!(client.get_upgrade_timelock(), 17_280);
@@ -23229,7 +23229,7 @@ fn test_upgrade_timelock_accepts_minimum_review_window() {
 #[should_panic]
 fn test_upgrade_timelock_rejects_value_above_maximum() {
     let (env, contract_id, _token_id, admin, sec_admin, _treasury, _instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     client.set_upgrade_timelock(&admin, &sec_admin, &1_000_001u32);
 }
@@ -23237,7 +23237,7 @@ fn test_upgrade_timelock_rejects_value_above_maximum() {
 #[test]
 fn test_failed_enrollment_does_not_trip_course_or_persist_failure_counter() {
     let (env, contract_id, token_id, admin, _sec_admin, _treasury, instructor) = setup();
-    let client = HamplardContractClient::new(&env, &contract_id);
+    let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     register_and_approve_course(
         &env,

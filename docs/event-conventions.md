@@ -1,7 +1,7 @@
-# Hamplard Contract — Event Conventions
+# StellarSkills Contract — Event Conventions
 
 This document is the authoritative reference for how events are structured in
-the Hamplard Soroban contract. All current events comply with the convention
+the StellarSkills Soroban contract. All current events comply with the convention
 described below. New events must also comply.
 
 ---
@@ -111,12 +111,12 @@ event emitted after the loop.
 
 ## Error Codes
 
-Contract errors are defined in a single `Error` enum. Each variant has a unique numeric code; no two variants may share a code. `HamplardError` has been merged into `Error`:
+Contract errors are defined in a single `Error` enum. Each variant has a unique numeric code; no two variants may share a code. `StellarSkillsError` has been merged into `Error`:
 
-- `Error::CourseNotActive` — code reserved in `Error` (replaces `HamplardError::CourseNotActive`).
-- `Error::TokenNotApproved` — code reserved in `Error` (replaces `HamplardError::TokenNotApproved`).
+- `Error::CourseNotActive` — code reserved in `Error` (replaces `StellarSkillsError::CourseNotActive`).
+- `Error::TokenNotApproved` — code reserved in `Error` (replaces `StellarSkillsError::TokenNotApproved`).
 
-Clients must match on the `Error` enum only. Numeric codes previously shared by `HamplardError` (1 and 2) now collide with nothing; consult the `Error` enum in `contracts/hamplard/src/lib.rs` for the authoritative code values.
+Clients must match on the `Error` enum only. Numeric codes previously shared by `StellarSkillsError` (1 and 2) now collide with nothing; consult the `Error` enum in `contracts/stellarskills/src/lib.rs` for the authoritative code values.
 
 ---
 

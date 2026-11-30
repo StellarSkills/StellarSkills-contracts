@@ -1,12 +1,12 @@
-# Hamplard — Contract Repo
+# StellarSkills — Contract Repo
 
 > **On-chain course enrollment, payments, and certificate issuance on Stellar Soroban**
 
-Hamplard is an online learning platform for practical vocational skills — tailoring, makeup artistry, baking, photography, hairstyling, nail technology, fashion design, and more. This Soroban smart contract handles the trustless financial and credential layer of the platform: course enrollment payments, on-chain instructor earnings, refunds, and verifiable certificates of completion.
+StellarSkills is an online learning platform for practical vocational skills — tailoring, makeup artistry, baking, photography, hairstyling, nail technology, fashion design, and more. This Soroban smart contract handles the trustless financial and credential layer of the platform: course enrollment payments, on-chain instructor earnings, refunds, and verifiable certificates of completion.
 
 ## Short version
 
-Hamplard Contracts is the Soroban smart contract layer for the Hamplard platform. It manages course lifecycle state, enrollment payments, pull-based instructor earnings, refunds, dispute fees, certificate issuance, and revocation in a trustless and auditable way.
+StellarSkills Contracts is the Soroban smart contract layer for the StellarSkills platform. It manages course lifecycle state, enrollment payments, pull-based instructor earnings, refunds, dispute fees, certificate issuance, and revocation in a trustless and auditable way.
 
 The contract provides the core rules for:
 
@@ -36,13 +36,13 @@ The contract provides the core rules for:
 
 The detailed documentation below expands on the architecture, data model, contract functions, and deployment flow.
 
-This is **Repo 1 of 3** in the Hamplard project:
+This is **Repo 1 of 3** in the StellarSkills project:
 
 | Repo                               | Description                           |
 | ---------------------------------- | ------------------------------------- |
-| `hamplard-contract` ← you are here | Soroban smart contract (Rust)         |
-| `hamplard-backend`                 | NestJS REST API + content management  |
-| `hamplard-frontend`                | Next.js student and instructor portal |
+| `StellarSkills-contracts` ← you are here | Soroban smart contract (Rust)         |
+| `StellarSkills-backend`                 | NestJS REST API + content management  |
+| `StellarSkills-frontend`                | Next.js student and instructor portal |
 
 ---
 
@@ -71,7 +71,7 @@ This is **Repo 1 of 3** in the Hamplard project:
 
 ## What the Contract Does
 
-The Hamplard contract is the trust layer for the platform. It handles four responsibilities:
+The StellarSkills contract is the trust layer for the platform. It handles four responsibilities:
 
 **1. Course Registry**
 Instructors register courses on-chain with a price and fee structure. Each course starts as `Pending` — an admin must approve it before students can enroll. This gives the platform moderation control while payment rules remain enforced by the contract.
@@ -119,7 +119,7 @@ This keeps the contract small, cheap to call, and focused on what blockchains ar
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│                Hamplard Contract (Soroban)                    │
+│                StellarSkills Contract (Soroban)                    │
 │                                                              │
 │  ┌──────────────┐   ┌──────────────────┐   ┌─────────────┐  │
 │  │   Course     │   │   Enrollment     │   │ Certificate │  │
@@ -151,7 +151,7 @@ This keeps the contract small, cheap to call, and focused on what blockchains ar
 ## Data Structures
 
 > The listings below mirror the `#[contracttype]` definitions in
-> [`contracts/hamplard/src/lib.rs`](contracts/hamplard/src/lib.rs), which is the
+> [`contracts/stellarskills/src/lib.rs`](contracts/stellarskills/src/lib.rs), which is the
 > authoritative interface. Regenerate client bindings from that source rather
 > than copying these snippets by hand.
 
@@ -478,7 +478,7 @@ The two-signature requirement ensures:
 
 ## Certificate Verification
 
-Any third party — an employer, a client, a government agency — can verify a Hamplard certificate without trusting the platform:
+Any third party — an employer, a client, a government agency — can verify a StellarSkills certificate without trusting the platform:
 
 ```bash
 stellar contract invoke \
@@ -526,7 +526,7 @@ two fields were appended. `platform_fee_transferred`,
 emitted during enrollment. Read the platform fee and `treasury` from
 `student_enrolled`, and per-recipient amounts from `payouts`. Decoders that
 expect a 6-field tuple must be updated to 8 fields.
-See `contracts/hamplard/src/lib.rs` for the complete event list, including waitlist, freeze, blocklist, approver, and configuration events.
+See `contracts/stellarskills/src/lib.rs` for the complete event list, including waitlist, freeze, blocklist, approver, and configuration events.
 
 ---
 
@@ -598,13 +598,13 @@ Clients should match on `N`; the numeric values are part of the public interface
 ## Project Structure
 
 ```
-hamplard-contract/
+stellarskills-contracts/
 ├── Cargo.toml                         ← Rust workspace config
 ├── Cargo.lock
 ├── .gitignore
 ├── README.md
 └── contracts/
-    └── hamplard/
+    └── stellarskills/
         ├── Cargo.toml                 ← Contract package config
         ├── Makefile                   ← Build / deploy shortcuts
         └── src/
@@ -645,8 +645,8 @@ stellar keys fund my-account --network testnet
 ## Setup & Installation
 
 ```bash
-git clone https://github.com/Hamplard-Hub/Hamplard--contracts.git
-cd Hamplard--contracts
+git clone https://github.com/StellarSkills/StellarSkills-contracts.git
+cd StellarSkills-contracts
 cargo check
 ```
 
@@ -667,12 +667,12 @@ and a final `test result: ok.` summary (300+ tests).
 
 ## Building
 
-The Makefile lives in `contracts/hamplard`:
+The Makefile lives in `contracts/stellarskills`:
 
 ```bash
-cd contracts/hamplard
-make build      # → target/wasm32v1-none/release/hamplard.wasm
-make optimize   # → target/wasm32v1-none/release/hamplard.optimized.wasm
+cd contracts/stellarskills
+make build      # → target/wasm32v1-none/release/stellarskills.wasm
+make optimize   # → target/wasm32v1-none/release/stellarskills.optimized.wasm
 ```
 
 ---
@@ -680,7 +680,7 @@ make optimize   # → target/wasm32v1-none/release/hamplard.optimized.wasm
 ## Deploying to Testnet
 
 ```bash
-cd contracts/hamplard
+cd contracts/stellarskills
 export STELLAR_ACCOUNT=my-account # Must resolve to ADMIN_ADDRESS; it signs __constructor
 export ADMIN_ADDRESS=<ADMIN_ADDRESS>
 export SECONDARY_ADMIN_ADDRESS=<SECONDARY_ADMIN_ADDRESS>
@@ -689,18 +689,18 @@ export DEFAULT_FEE_PCT=20
 export MAX_COURSES_PER_INSTRUCTOR=10
 export REFUND_WINDOW_LEDGERS=17280
 export REVOCATION_CHALLENGE_PERIOD=17280
-make -C contracts/hamplard deploy-testnet
+make -C contracts/stellarskills deploy-testnet
 # Deploys and initializes the contract atomically, then prints the contract ID and configuration
 ```
 
 ### Deploy and initialize manually with `stellar contract deploy`
 
-Run the following from `contracts/hamplard`. `--source` must resolve to the
+Run the following from `contracts/stellarskills`. `--source` must resolve to the
 `ADMIN_ADDRESS`, which authorizes the constructor:
 
 ```bash
 stellar contract deploy \
-  --wasm target/wasm32v1-none/release/hamplard.optimized.wasm \
+  --wasm target/wasm32v1-none/release/stellarskills.optimized.wasm \
   --source my-account \
   --network testnet \
   -- \
@@ -790,4 +790,4 @@ stellar contract invoke \
 
 MIT
 
-> **Note:** The events table above is the source of truth for off-chain indexers. When adding or changing an event in `contracts/hamplard/src/lib.rs`, update this table in the same PR.
+> **Note:** The events table above is the source of truth for off-chain indexers. When adding or changing an event in `contracts/stellarskills/src/lib.rs`, update this table in the same PR.

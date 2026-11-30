@@ -1,7 +1,7 @@
-# Hamplard Contract — Makefile
+# StellarSkills Contract — Makefile
 
 NETWORK       = testnet
-CONTRACT_NAME = hamplard
+CONTRACT_NAME = stellarskills
 WASM_PATH     = target/wasm32v1-none/release/$(CONTRACT_NAME).wasm
 WASM_OPT      = target/wasm32v1-none/release/$(CONTRACT_NAME).optimized.wasm
 
