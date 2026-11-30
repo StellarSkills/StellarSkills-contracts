@@ -78,10 +78,10 @@ Instructors register courses on-chain with a price and fee structure. Each cours
 
 **2. Enrollment Payments**
 When a student enrolls, the contract charges the course price and splits it in a single transaction:
-- Platform fee → treasury address immediately
+- Platform fee → accumulated in the contract and permissionlessly swept to the current treasury
 - Instructor share → credited to withdrawable instructor earnings (including co-instructor shares)
 
-The instructor share stays in the contract until each recipient calls `withdraw_earnings()`, which is what lets refunds debit the exact balances that were credited. The contract records the enrollment so no student can enroll twice.
+The instructor share stays in the contract until each recipient calls `withdraw_earnings()`, which is what lets refunds debit the exact balances that were credited. Platform fees accrue until collected through `sweep_platform_fees()`. Refunds draw the platform share from unswept fees first, then from the reserve funded through `fund_refund_reserve()` if those fees have already been swept. The contract records the enrollment so no student can enroll twice.
 
 Enrollment is **price-protected**: `enroll()`, `batch_enroll()` and `re_enroll()` take a `max_price` argument, and the call reverts if the course's current price is higher. A student therefore can never be charged more than the price they saw when they signed, even if an instructor changes the price between the quote and execution.
 
@@ -441,7 +441,7 @@ Instructor shares (from earnings): 80 USDC → student
 Total refunded:                  100 USDC
 ```
 
-The platform fee is forwarded to the treasury at enrollment, so its refund must be backed by `fund_refund_reserve()`; refund execution does not debit the treasury. The instructor portion is debited proportionally from the lead instructor and each co-instructor's recorded earnings. Refunds apply only to **incomplete** enrollments (`completed == false`).
+Platform fees accrue in the contract until swept to the current treasury. A platform-fee refund draws from unswept fees first, or from the separately funded `fund_refund_reserve()` after a sweep; refund execution does not debit the treasury. The instructor portion is debited proportionally from the lead instructor and each co-instructor's recorded earnings. Refunds apply only to **incomplete** enrollments (`completed == false`).
 
 ### Refund Window
 

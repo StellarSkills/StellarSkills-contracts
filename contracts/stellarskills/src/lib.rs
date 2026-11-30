@@ -1638,7 +1638,7 @@ impl StellarSkillsContract {
     /// - `course_id` — the course to approve
     pub fn approve_course(env: Env, caller: Address, course_id: String) {
         caller.require_auth();
-        Self::require_admin_or_approver(&env, &caller, "approve_course");
+        Self::require_course_moderation_authority(&env, &caller);
         env.storage()
             .instance()
             .extend_ttl(Self::INSTANCE_TTL_THRESHOLD, Self::INSTANCE_TTL_EXTEND_TO);
@@ -1648,6 +1648,10 @@ impl StellarSkillsContract {
 
         if course.status != CourseStatus::Pending {
             soroban_sdk::panic_with_error!(&env, Error::CourseNotPending);
+        }
+
+        if Self::is_instructor_frozen_internal(&env, &course.instructor) {
+            soroban_sdk::panic_with_error!(&env, Error::InstructorFrozen);
         }
 
         // #380 — Reject approval if the course's token is no longer (or never
@@ -1799,7 +1803,7 @@ impl StellarSkillsContract {
 
     pub fn reject_course(env: Env, caller: Address, course_id: String, reason: String) {
         caller.require_auth();
-        Self::require_admin_or_approver(&env, &caller, "reject_course");
+        Self::require_course_moderation_authority(&env, &caller);
         env.storage()
             .instance()
             .extend_ttl(Self::INSTANCE_TTL_THRESHOLD, Self::INSTANCE_TTL_EXTEND_TO);
@@ -2396,19 +2400,20 @@ impl StellarSkillsContract {
             .persistent()
             .remove(&DataKey::Course(course_id.clone()));
 
-        // #376 — Decrement the total course count so an archived course does
-        // not permanently occupy a slot against MaxCoursesPerInstructor.
-        let count_key = DataKey2::InstructorCourseCountPersistent(course.instructor.clone());
-        let count = Self::read_instructor_course_count(&env, &course.instructor);
-        let new_count = count
-            .checked_sub(1)
-            .unwrap_or_else(|| soroban_sdk::panic_with_error!(&env, Error::CounterUnderflow));
-        env.storage().persistent().set(&count_key, &new_count);
-        env.storage().persistent().extend_ttl(
-            &count_key,
-            Self::PERSISTENT_TTL_THRESHOLD,
-            Self::PERSISTENT_TTL_EXTEND_TO,
-        );
+        // Rejected courses released their instructor slot when rejected.
+        if pre_archive_status != CourseStatus::Rejected {
+            let count_key = DataKey2::InstructorCourseCountPersistent(course.instructor.clone());
+            let count = Self::read_instructor_course_count(&env, &course.instructor);
+            let new_count = count
+                .checked_sub(1)
+                .unwrap_or_else(|| soroban_sdk::panic_with_error!(&env, Error::CounterUnderflow));
+            env.storage().persistent().set(&count_key, &new_count);
+            env.storage().persistent().extend_ttl(
+                &count_key,
+                Self::PERSISTENT_TTL_THRESHOLD,
+                Self::PERSISTENT_TTL_EXTEND_TO,
+            );
+        }
 
         // If the archived course was still Pending, release the pending slot too.
         if pre_archive_status == CourseStatus::Pending {
@@ -3326,7 +3331,9 @@ impl StellarSkillsContract {
         let mut total_paid = 0i128;
         for i in 0..course_ids.len() {
             let course_id = course_ids.get(i).unwrap();
-            Self::enroll_internal(&env, &student, &course_id, max_price);
+            if !Self::enroll_internal(&env, &student, &course_id, max_price) {
+                panic!("insufficient balance");
+            }
             total_paid = total_paid
                 .checked_add(
                     Self::get_course_internal(&env, &course_id)
@@ -3380,24 +3387,16 @@ impl StellarSkillsContract {
 
         if Self::is_student_blocked_internal(env, student) {
             Self::emit_enrollment_failed(env, student, course_id, "STUDENT_BLOCKED");
-            panic!("student is blocked");
+            soroban_sdk::panic_with_error!(env, Error::StudentBlocked);
         }
 
         if Self::is_any_course_instructor_frozen(env, &course) {
             Self::emit_enrollment_failed(env, student, course_id, "INSTRUCTOR_FROZEN");
-            panic!("instructor is frozen");
-        }
-
-        if Self::is_admin(env, student) {
-            Self::emit_enrollment_failed(env, student, course_id, "ADMIN_SELF_ENROLLMENT");
-            soroban_sdk::panic_with_error!(&env, Error::StudentBlocked);
-        }
-
-        if Self::is_instructor_frozen_internal(env, &course.instructor) {
             soroban_sdk::panic_with_error!(&env, Error::InstructorFrozen);
         }
 
         if Self::is_admin(env, student) {
+            Self::emit_enrollment_failed(env, student, course_id, "ADMIN_SELF_ENROLLMENT");
             soroban_sdk::panic_with_error!(&env, Error::EntryRestricted);
         }
 
@@ -3446,7 +3445,7 @@ impl StellarSkillsContract {
                 .has(&DataKey::Enrollment(student.clone(), course_id.clone()))
         {
             Self::emit_enrollment_failed(env, student, course_id, "ALREADY_ENROLLED");
-            panic!("already enrolled in this course");
+            soroban_sdk::panic_with_error!(env, Error::AlreadyEnrolled);
         }
         if let Some(cap) = course.max_capacity {
             let count = match course.capacity_mode {
@@ -3548,10 +3547,15 @@ impl StellarSkillsContract {
         );
     }
 
-    fn enroll_internal(env: &Env, student: &Address, course_id: &String, max_price: i128) {
+    fn enroll_internal(
+        env: &Env,
+        student: &Address,
+        course_id: &String,
+        max_price: i128,
+    ) -> bool {
         // #706 — One course read per enrollment, passed through validation
         // and the payment path instead of being fetched three times.
-        let mut course = Self::get_course_internal(env, course_id)
+        let course = Self::get_course_internal(env, course_id)
             .unwrap_or_else(|| soroban_sdk::panic_with_error!(&env, Error::CourseNotFound));
         Self::validate_enrollment(env, student, course_id, &course);
 
@@ -3598,54 +3602,14 @@ impl StellarSkillsContract {
             env,
             &course.token,
             course.price,
-            Self::course_fee_override_bps(env, course_id),
+            course_fee_override_bps,
             is_new_customer,
             is_btc_eth,
         );
 
-        // Fetch treasury, applying any pending treasury update if effective
         let treasury = Self::read_treasury(env);
-        let mut treasury: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::Treasury)
-            .unwrap_or_else(|| soroban_sdk::panic_with_error!(&env, Error::InvalidTreasury));
-
-        if let Some(pending) = env
-            .storage()
-            .instance()
-            .get::<DataKey, TreasuryUpdate>(&DataKey::PendingTreasury)
-        {
-            if env.ledger().sequence() >= pending.effective_ledger {
-                treasury = pending.address.clone();
-                env.storage().instance().set(&DataKey::Treasury, &treasury);
-                env.storage().instance().remove(&DataKey::PendingTreasury);
-            }
-        }
-        let treasury: Address = Self::read_treasury(&env);
 
         // Transfer full price from student to contract, then distribute platform fee.
-        //
-        // #178 — Circuit breaker: if the token transfer panics (e.g. broken token
-        // contract, zero balance on the contract side, or a token-level pause),
-        // the Soroban runtime will revert the entire transaction so we never reach
-        // the failure-counter increment. Instead we track the number of *successful*
-        // path executions vs panics externally by using a per-course failure counter
-        // stored in persistent storage. Because Soroban reverts all state on panic,
-        // we must increment the failure counter BEFORE attempting the transfer and
-        // then clear/decrement it AFTER a successful transfer.
-        let failure_key = DataKey::CourseFailureCount(course_id.clone());
-        let failure_count: u32 = env.storage().persistent().get(&failure_key).unwrap_or(0);
-
-        // Pre-increment: if the transfer below panics, this increment is committed
-        // because Soroban reverts the *caller's* transaction, not the storage writes
-        // that already landed in a prior successful invocation. The counter therefore
-        // accumulates across failed calls to the same course.
-        let new_failure_count = failure_count
-            .checked_add(1)
-            .unwrap_or_else(|| soroban_sdk::panic_with_error!(&env, Error::ArithmeticOverflow));
-        Self::persist(&env, &failure_key, &new_failure_count);
-
         let actual_amount_paid = if course.price > 0 {
             // Verify actual transfer amount by checking balance before and after.
             // If the token rejects the payment, emit the failure trace and exit
@@ -3656,7 +3620,7 @@ impl StellarSkillsContract {
                 .is_err()
             {
                 Self::emit_enrollment_failed(env, student, course_id, "INSUFFICIENT_BALANCE");
-                panic!("insufficient balance");
+                return false;
             }
             let balance_after = token_client.balance(&env.current_contract_address());
 
@@ -3666,7 +3630,7 @@ impl StellarSkillsContract {
 
             if actual_received != course.price {
                 Self::emit_enrollment_failed(env, student, course_id, "TRANSFER_AMOUNT_MISMATCH");
-                panic!("token transfer amount mismatch");
+                soroban_sdk::panic_with_error!(env, Error::TransferAmountMismatch);
             }
 
             // #368 — Accumulate the platform fee in-contract instead of
@@ -3744,8 +3708,6 @@ impl StellarSkillsContract {
             .total_earned
             .checked_add(course.price)
             .unwrap_or_else(|| soroban_sdk::panic_with_error!(&env, Error::ArithmeticOverflow));
-        course.last_updated_ledger = env.ledger().sequence();
-        Self::persist_course(&env, &course_id, &course);
         Self::write_course_stats(&env, &course_id, &stats);
 
         if actual_amount_paid > 0 {
@@ -3774,6 +3736,7 @@ impl StellarSkillsContract {
                 Self::payout_breakdown(env, &course, instructor_amount),
             ),
         );
+        true
     }
 
     /// #704 — batch enroll now uses `enroll_internal` so payment/recording,
@@ -3806,7 +3769,7 @@ impl StellarSkillsContract {
             soroban_sdk::panic_with_error!(&env, Error::PlatformPaused);
         }
 
-        let mut course = Self::get_course_internal(&env, &course_id)
+        let course = Self::get_course_internal(&env, &course_id)
             .unwrap_or_else(|| soroban_sdk::panic_with_error!(&env, Error::CourseNotFound));
 
         if Self::is_student_blocked_internal(&env, &student) {
@@ -3845,6 +3808,7 @@ impl StellarSkillsContract {
         // capacity and the platform-wide cap. The only guard skipped is
         // "already enrolled", because a re-enrollment requires the prior record.
         Self::validate_enrollment_for(&env, &student, &course_id, &course, false);
+        Self::assert_price_within_limit(course.price, max_price);
 
         let enrollment_key = DataKey::Enrollment(student.clone(), course_id.clone());
         let previous_enrollment: Enrollment = env
@@ -3871,7 +3835,7 @@ impl StellarSkillsContract {
             &env,
             &course.token,
             course.price,
-            Self::course_fee_override_bps(&env, &course_id),
+            course_fee_override_bps,
             is_new_customer,
             is_btc_eth,
         );
@@ -3885,7 +3849,7 @@ impl StellarSkillsContract {
                 .is_err()
             {
                 Self::emit_enrollment_failed(&env, &student, &course_id, "INSUFFICIENT_BALANCE");
-                panic!("insufficient balance");
+                return;
             }
 
             let balance_after = token_client.balance(&env.current_contract_address());
@@ -3900,13 +3864,26 @@ impl StellarSkillsContract {
                     &course_id,
                     "TRANSFER_AMOUNT_MISMATCH",
                 );
-                panic!("token transfer amount mismatch");
-                return;
+                soroban_sdk::panic_with_error!(&env, Error::TransferAmountMismatch);
             }
 
             if platform_amount > 0 {
-                token_client.transfer(&env.current_contract_address(), &treasury, &platform_amount);
+                let acc_key = DataKey2::PlatformFeesAccumulated(course.token.clone());
+                let current: i128 = env.storage().instance().get(&acc_key).unwrap_or(0);
+                let new_total = current.checked_add(platform_amount).unwrap_or_else(|| {
+                    soroban_sdk::panic_with_error!(&env, Error::ArithmeticOverflow)
+                });
+                env.storage().instance().set(&acc_key, &new_total);
                 Self::increment_platform_fees_collected(&env, &course.token, platform_amount);
+                env.events().publish(
+                    (Symbol::new(&env, "platform_fee_accrued"), course_id.clone()),
+                    (
+                        course.token.clone(),
+                        platform_amount,
+                        new_total,
+                        env.ledger().sequence(),
+                    ),
+                );
             }
 
             if instructor_amount > 0 {
@@ -3971,8 +3948,6 @@ impl StellarSkillsContract {
             .total_earned
             .checked_add(course.price)
             .unwrap_or_else(|| soroban_sdk::panic_with_error!(&env, Error::ArithmeticOverflow));
-        course.last_updated_ledger = env.ledger().sequence();
-        Self::persist_course(&env, &course_id, &course);
         Self::write_course_stats(&env, &course_id, &stats);
 
         if !previous_was_completed && previous_was_paid {
@@ -4202,9 +4177,15 @@ impl StellarSkillsContract {
             .persistent()
             .get(&DataKey2::RefundReserve(token.clone()))
             .unwrap_or(0);
+        let platform_fees: i128 = env
+            .storage()
+            .instance()
+            .get(&DataKey2::PlatformFeesAccumulated(token.clone()))
+            .unwrap_or(0);
         earnings
             .checked_add(arb_fees)
             .and_then(|total| total.checked_add(refund_reserve))
+            .and_then(|total| total.checked_add(platform_fees))
             .unwrap_or_else(|| panic!("liabilities overflow"))
     }
 
@@ -4312,7 +4293,7 @@ impl StellarSkillsContract {
         let pending: Option<RefundRequest> = env.storage().persistent().get(&refund_key);
         if let Some(request) = pending {
             if request.status == RefundStatus::Pending {
-                panic!("cannot mark completed while refund request is pending");
+                soroban_sdk::panic_with_error!(&env, Error::EnrollmentStateError);
             }
         }
 
@@ -4335,7 +4316,7 @@ impl StellarSkillsContract {
 
         // Check enrollment expiry — expired enrollments cannot be completed
         if Self::is_enrollment_expired(&env, &course, &enrollment) {
-            panic!("enrollment has expired");
+            soroban_sdk::panic_with_error!(&env, Error::EnrollmentStateError);
         }
 
         enrollment.completed = true;
@@ -4561,6 +4542,11 @@ impl StellarSkillsContract {
                 .unwrap_or_else(|| soroban_sdk::panic_with_error!(&env, Error::CertificateError));
             if !prev_cert.revoked {
                 soroban_sdk::panic_with_error!(&env, Error::CertificateAlreadyIssued);
+            }
+            if prev_cert.revocation_reason
+                != Some(String::from_str(&env, "ISSUED_IN_ERROR"))
+            {
+                soroban_sdk::panic_with_error!(&env, Error::CertificateError);
             }
             Some(prev_cert_id)
         } else {
@@ -5211,7 +5197,7 @@ impl StellarSkillsContract {
 
         let available_surplus = contract_balance.saturating_sub(total_liabilities);
         if amount > available_surplus {
-            panic!("withdraw_tokens: cannot withdraw below tracked liabilities");
+            soroban_sdk::panic_with_error!(&env, Error::InvalidWithdrawal);
         }
 
         token_client.transfer(&env.current_contract_address(), &destination, &amount);
@@ -6490,26 +6476,26 @@ impl StellarSkillsContract {
                 // Pending or Approved requests block any new request to
                 // prevent double refunds.
                 RefundStatus::Pending | RefundStatus::Approved => {
-                    panic!("refund request already exists");
+                    soroban_sdk::panic_with_error!(&env, Error::RefundError);
                 }
                 // A Rejected request can be replaced if still inside the
                 // window; outside the window it fails with a clear message.
                 RefundStatus::Rejected => {
                     if elapsed > refund_window {
-                        panic!("refund window has closed for resubmission");
+                        soroban_sdk::panic_with_error!(&env, Error::RefundError);
                     }
                     // Fall through to overwrite the rejected record below.
                 }
                 RefundStatus::Cancelled => {
                     if elapsed > refund_window {
-                        panic!("refund window has expired");
+                        soroban_sdk::panic_with_error!(&env, Error::RefundError);
                     }
                 }
             }
         } else {
             // No existing record — apply the normal window guard.
             if elapsed > refund_window {
-                panic!("refund window has expired");
+                soroban_sdk::panic_with_error!(&env, Error::RefundError);
             }
         }
 
@@ -6663,11 +6649,11 @@ impl StellarSkillsContract {
             .unwrap_or_else(|| panic!("refund request not found"));
 
         if request.status != RefundStatus::Pending {
-            panic!("refund request is not pending");
+            soroban_sdk::panic_with_error!(&env, Error::RefundError);
         }
 
         if env.ledger().sequence() < request.deadline_ledger {
-            panic!("refund processing deadline has not elapsed");
+            soroban_sdk::panic_with_error!(&env, Error::RefundError);
         }
 
         Self::apply_refund_approval(&env, &key, &mut request, None);
@@ -6682,8 +6668,8 @@ impl StellarSkillsContract {
     /// when `refund_amount` is `None`), archive the enrollment to history,
     /// decrement the active-enrollment counters, and mark the request
     /// `Approved`. Shared by the admin `process_refund` path and the
-    /// student `claim_refund` self-approval path so both pay and account for
-    /// the refund exactly once from the pre-funded refund reserve.
+    /// student `claim_refund` self-approval path so both account for the
+    /// refund exactly once, drawing unswept platform fees before the reserve.
     fn apply_refund_approval(
         env: &Env,
         key: &DataKey,
@@ -6821,11 +6807,9 @@ impl StellarSkillsContract {
     ///
     /// Rejects unapproved tokens before any token contract call.
     ///
-    /// Platform fees are forwarded to the treasury at enrollment, so refunding
-    /// the platform-fee share needs funds the contract itself holds. The
-    /// `funder` (normally the treasury) signs this transfer once, up front;
-    /// `process_refund()` and `archive_course()` then pay from the reserve
-    /// and need no treasury authorisation.
+    /// Refunds use unswept platform fees first. Once fees have been swept,
+    /// the `funder` (normally the treasury) can top up this reserve so
+    /// `process_refund()` and `archive_course()` need no treasury authorisation.
     pub fn fund_refund_reserve(env: Env, funder: Address, token: Address, amount: i128) {
         funder.require_auth();
         if amount <= 0 {
@@ -6908,15 +6892,34 @@ impl StellarSkillsContract {
         );
     }
 
-    /// Pay the platform-fee share of a refund to `student` out of the
-    /// contract-held refund reserve for `token`.
+    /// Pay a platform-fee refund from unswept platform fees first, then the
+    /// separately funded reserve if the fees have already been swept.
     fn pay_platform_refund(env: &Env, token: &Address, student: &Address, amount: i128) {
-        let key = DataKey2::RefundReserve(token.clone());
-        let balance: i128 = env.storage().persistent().get(&key).unwrap_or(0);
-        if balance < amount {
+        let accumulated_key = DataKey2::PlatformFeesAccumulated(token.clone());
+        let accumulated: i128 = env.storage().instance().get(&accumulated_key).unwrap_or(0);
+        let from_accumulated = if accumulated < amount {
+            accumulated
+        } else {
+            amount
+        };
+        let remaining_accumulated = accumulated - from_accumulated;
+        if remaining_accumulated == 0 {
+            env.storage().instance().remove(&accumulated_key);
+        } else {
+            env.storage()
+                .instance()
+                .set(&accumulated_key, &remaining_accumulated);
+        }
+
+        let reserve_used = amount - from_accumulated;
+        let reserve_key = DataKey2::RefundReserve(token.clone());
+        let reserve_balance: i128 = env.storage().persistent().get(&reserve_key).unwrap_or(0);
+        if reserve_balance < reserve_used {
             panic!("insufficient refund reserve");
         }
-        Self::persist(env, &key, &(balance - amount));
+        if reserve_used > 0 {
+            Self::persist(env, &reserve_key, &(reserve_balance - reserve_used));
+        }
         token::Client::new(env, token).transfer(&env.current_contract_address(), student, &amount);
         Self::decrement_platform_fees_collected(env, token, amount);
     }
@@ -8008,9 +8011,11 @@ impl StellarSkillsContract {
             .unwrap_or(false)
     }
 
-    /// Check if caller is either admin or approver
-    fn is_admin_or_approver(env: &Env, caller: &Address) -> bool {
-        Self::is_admin(env, caller) || Self::is_approver(env, caller)
+    /// Check if caller can approve or reject courses.
+    fn is_course_moderation_authority(env: &Env, caller: &Address) -> bool {
+        Self::is_admin(env, caller)
+            || Self::is_moderator(env, caller)
+            || Self::is_approver(env, caller)
     }
 
     fn require_admin(env: &Env, caller: &Address, _operation: &str) {
@@ -8030,9 +8035,9 @@ impl StellarSkillsContract {
         }
     }
 
-    /// Require that caller is either admin or an approved approver
-    fn require_admin_or_approver(env: &Env, caller: &Address, _operation: &str) {
-        if !Self::is_admin_or_approver(env, caller) {
+    /// Require that caller is an admin, moderator, or approved approver.
+    fn require_course_moderation_authority(env: &Env, caller: &Address) {
+        if !Self::is_course_moderation_authority(env, caller) {
             soroban_sdk::panic_with_error!(&env, Error::Unauthorized);
         }
 
@@ -8421,31 +8426,7 @@ impl StellarSkillsContract {
         if new_lifetime == 0 {
             env.storage().persistent().remove(&lifetime_key);
         } else {
-            env.storage().persistent().set(&lifetime_key, &new_lifetime);
-        }
-
-        // Decrement the token-scoped lifetime net earnings accumulator. Use a
-        // saturating subtraction so refunds for enrollments created before this
-        // key existed cannot be blocked by an unmigrated (zero) counter.
-        let lifetime_key = DataKey::InstructorLifetimeEarnings(instructor.clone(), token.clone());
-        let current_lifetime: i128 = env.storage().persistent().get(&lifetime_key).unwrap_or(0);
-        let new_lifetime = current_lifetime.saturating_sub(amount);
-        if new_lifetime == 0 {
-            env.storage().persistent().remove(&lifetime_key);
-        } else {
-            Self::persist(&env, &lifetime_key, &new_lifetime);
-        }
-
-        // Decrement the token-scoped lifetime net earnings accumulator. Use a
-        // saturating subtraction so refunds for enrollments created before this
-        // key existed cannot be blocked by an unmigrated (zero) counter.
-        let lifetime_key = DataKey::InstructorLifetimeEarnings(instructor.clone(), token.clone());
-        let current_lifetime: i128 = env.storage().persistent().get(&lifetime_key).unwrap_or(0);
-        let new_lifetime = current_lifetime.saturating_sub(amount);
-        if new_lifetime == 0 {
-            env.storage().persistent().remove(&lifetime_key);
-        } else {
-            Self::persist(&env, &lifetime_key, &new_lifetime);
+            Self::persist(env, &lifetime_key, &new_lifetime);
         }
 
         // Decrement total outstanding instructor earnings for this token
@@ -8651,7 +8632,7 @@ impl StellarSkillsContract {
         // is easy to mistake for a live one.
         if !env
             .storage()
-            .persistent()
+            .instance()
             .has(&DataKey::ApprovedToken(token.clone()))
         {
             panic!("token is not approved");
@@ -8903,7 +8884,7 @@ impl StellarSkillsContract {
     /// - `payment_amount` — the payment amount in stroops
     ///
     /// Returns a `RiskScore` with score (0-100) and surcharge_bps to add.
-    /// Disabled risk pricing yields zero; otherwise the stored or default config applies.
+    /// Disabled risk pricing or missing stored configuration yields zero.
     pub fn calculate_risk_score(
         env: Env,
         student: Address,
@@ -8957,8 +8938,8 @@ impl StellarSkillsContract {
     }
 
     /// Computes the risk score and total surcharge (bps) for a payment.
-    /// Surcharges only apply when risk pricing is enabled and a
-    /// `RiskFeeConfig` is available (stored override or the default).
+    /// Surcharges only apply when risk pricing is enabled and an explicit
+    /// `RiskFeeConfig` has been stored.
     fn risk_score_internal(
         env: &Env,
         payment_amount: i128,
@@ -8970,9 +8951,10 @@ impl StellarSkillsContract {
             .instance()
             .get(&DataKey::RiskConfigEnabled)
             .unwrap_or(false);
-        // Same config source as `get_risk_fee_config()`: stored override,
-        // otherwise the default, so quotes and charges stay in sync.
-        let config: Option<RiskFeeConfig> = Some(Self::get_risk_fee_config(env.clone()));
+        let config: Option<RiskFeeConfig> = env
+            .storage()
+            .instance()
+            .get(&DataKey::RiskFeeConfig);
 
         let (score, surcharge_bps) = risk_surcharge(
             enabled,

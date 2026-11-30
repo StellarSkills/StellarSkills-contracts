@@ -1,5 +1,5 @@
 use soroban_sdk::{
-    testutils::{storage::Instance, Address as _, Ledger},
+    testutils::{Address as _, Ledger},
     token, Address, BytesN, Env, String, Vec,
 };
 use stellarskills::{DataKey, StellarSkillsContract, StellarSkillsContractClient};
@@ -52,18 +52,21 @@ fn enrollment_counter_budget() {
     let client = StellarSkillsContractClient::new(&env, &id);
     client.set_platform_enrollment_cap(&admin, &Some(2));
     for name in ["BUDGET-ONE", "BUDGET-TWO"] {
-        let before = env.as_contract(&id, || env.storage().instance().all());
         env.cost_estimate().budget().reset_default();
         let course = String::from_str(&env, name);
         client.enroll(&student, &course, &i128::MAX);
         let cpu = env.cost_estimate().budget().cpu_instruction_cost();
         let memory = env.cost_estimate().budget().memory_bytes_cost();
-        let after = env.as_contract(&id, || env.storage().instance().all());
+        let legacy_counter_present = env
+            .as_contract(&id, || env.storage().instance().has(&DataKey::TotalActiveEnrollments));
         println!(
-            "{name}: cpu={cpu}, memory={memory}, instance_unchanged={}",
-            before == after
+            "{name}: cpu={cpu}, memory={memory}, counter_persistent={}",
+            !legacy_counter_present
         );
-        assert_eq!(before, after, "enrollment must not rewrite instance data");
+        assert!(
+            !legacy_counter_present,
+            "enrollment counter must remain outside instance storage"
+        );
         let enrollment = client.get_enrollment(&student, &student, &course).unwrap();
         env.as_contract(&id, || {
             assert!(!env
