@@ -255,13 +255,7 @@ fn test_init_rejects_zero_max_courses_per_instructor() {
     env.register(
         StellarSkillsContract,
         (
-            &admin,
-            &sec_admin,
-            &treasury,
-            &20u32,
-            &0u32,
-            &1000u32,
-            &17_280u32,
+            &admin, &sec_admin, &treasury, &20u32, &0u32, &1000u32, &17_280u32,
         ),
     );
 }
@@ -539,7 +533,10 @@ fn test_enroll_success_with_payment_split() {
     let platform_share = price * 20 / 100; // 200_000_000
     let instructor_share = price - platform_share; // 800_000_000
 
-    assert_eq!(client.get_platform_fees_accumulated(&token_id), platform_share);
+    assert_eq!(
+        client.get_platform_fees_accumulated(&token_id),
+        platform_share
+    );
     assert_eq!(token_client.balance(&instructor), 0);
     assert_eq!(
         client.get_instructor_earnings(&instructor, &token_id),
@@ -663,7 +660,10 @@ fn test_enroll_succeeds_when_instructor_is_contract_address() {
     let instructor_share = price - platform_share;
 
     // Enrollment remains functional because instructor payout is pull-based.
-    assert_eq!(client.get_platform_fees_accumulated(&token_id), platform_share);
+    assert_eq!(
+        client.get_platform_fees_accumulated(&token_id),
+        platform_share
+    );
     assert_eq!(
         client.get_instructor_earnings(&instructor, &token_id),
         instructor_share
@@ -712,7 +712,10 @@ fn test_enroll_uses_registered_course_fee_when_default_fee_changes() {
     let platform_share = price * 35 / 100;
     let instructor_share = price - platform_share;
 
-    assert_eq!(client.get_platform_fees_accumulated(&token_id), platform_share);
+    assert_eq!(
+        client.get_platform_fees_accumulated(&token_id),
+        platform_share
+    );
     assert_eq!(
         client.get_instructor_earnings(&instructor, &token_id),
         instructor_share,
@@ -765,7 +768,10 @@ fn test_enroll_fee_honors_registered_override_as_floor() {
 
     // Platform fee should be 40% (registered override), not 10% (live
     // default): the rate validated at register_course() is the rate charged.
-    assert_eq!(client.get_platform_fees_accumulated(&token_id), platform_share);
+    assert_eq!(
+        client.get_platform_fees_accumulated(&token_id),
+        platform_share
+    );
     assert_eq!(
         client.get_instructor_earnings(&instructor, &token_id),
         instructor_share,
@@ -812,7 +818,10 @@ fn test_batch_enroll_honors_registered_override_as_floor() {
 
     let platform_share = price * 40 / 100;
     let instructor_share = price - platform_share;
-    assert_eq!(client.get_platform_fees_accumulated(&token_id), platform_share);
+    assert_eq!(
+        client.get_platform_fees_accumulated(&token_id),
+        platform_share
+    );
     assert_eq!(
         client.get_instructor_earnings(&instructor, &token_id),
         instructor_share,
@@ -1344,15 +1353,8 @@ fn test_certificate_issued_event_contains_full_issuance_details() {
             event_ledger,
             event_instructor,
             event_expiry,
-        ): (
-            String,
-            Address,
-            String,
-            Address,
-            u32,
-            Address,
-            Option<u32>,
-        ) = data.try_into_val(&env).unwrap();
+        ): (String, Address, String, Address, u32, Address, Option<u32>) =
+            data.try_into_val(&env).unwrap();
         assert_eq!(event_certificate_id, certificate_id);
         assert_eq!(event_student, student);
         assert_eq!(event_course_id, course_id);
@@ -2141,9 +2143,15 @@ fn test_instructor_stats_aggregate_across_courses() {
     );
 
     client.challenge_revocation(&alice, &String::from_str(&env, "CERT-STATS-A"));
-    assert_eq!(client.get_instructor_stats(&instructor).total_certificates, 1);
+    assert_eq!(
+        client.get_instructor_stats(&instructor).total_certificates,
+        1
+    );
     client.resolve_revocation_challenge(&admin, &String::from_str(&env, "CERT-STATS-A"), &false);
-    assert_eq!(client.get_instructor_stats(&instructor).total_certificates, 2);
+    assert_eq!(
+        client.get_instructor_stats(&instructor).total_certificates,
+        2
+    );
 }
 
 /// Stats are keyed per instructor: one instructor's activity must never leak
@@ -2275,8 +2283,16 @@ fn test_instructor_stats_count_paid_and_free_enrollments_once() {
         0,
     );
 
-    client.enroll(&paid_student, &String::from_str(&env, "COURSE-PAID-STATS"), &i128::MAX);
-    client.enroll(&free_student, &String::from_str(&env, "COURSE-FREE-STATS"), &i128::MAX);
+    client.enroll(
+        &paid_student,
+        &String::from_str(&env, "COURSE-PAID-STATS"),
+        &i128::MAX,
+    );
+    client.enroll(
+        &free_student,
+        &String::from_str(&env, "COURSE-FREE-STATS"),
+        &i128::MAX,
+    );
     let mut batch_courses = Vec::new(&env);
     batch_courses.push_back(String::from_str(&env, "COURSE-PAID-STATS"));
     batch_courses.push_back(String::from_str(&env, "COURSE-FREE-STATS"));
@@ -3579,7 +3595,10 @@ fn test_old_admin_rejected_for_all_admin_only_functions_after_transfer() {
     let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         client.update_default_fee(&admin, &25u32);
     }));
-    assert!(res.is_err(), "old admin must be rejected by update_default_fee");
+    assert!(
+        res.is_err(),
+        "old admin must be rejected by update_default_fee"
+    );
 
     // New admin approves for real so downstream calls have an active course.
     client.approve_course(&new_admin, &course_id);
@@ -4297,7 +4316,9 @@ fn test_is_token_approved_returns_true_after_add() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
     let client = StellarSkillsContractClient::new(&env, &contract_id);
 
-    let new_token = env.register_stellar_asset_contract_v2(Address::generate(&env)).address();
+    let new_token = env
+        .register_stellar_asset_contract_v2(Address::generate(&env))
+        .address();
     assert!(!client.is_token_approved(&new_token));
 
     client.add_approved_token(&admin, &new_token);
@@ -4309,7 +4330,9 @@ fn test_is_token_approved_returns_false_after_remove() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
     let client = StellarSkillsContractClient::new(&env, &contract_id);
 
-    let new_token = env.register_stellar_asset_contract_v2(Address::generate(&env)).address();
+    let new_token = env
+        .register_stellar_asset_contract_v2(Address::generate(&env))
+        .address();
     client.add_approved_token(&admin, &new_token);
     assert!(client.is_token_approved(&new_token));
 
@@ -4323,7 +4346,9 @@ fn test_get_approved_tokens_reflects_add_and_remove() {
     let client = StellarSkillsContractClient::new(&env, &contract_id);
 
     // token_id was whitelisted by setup() — it should appear in the list
-    let extra_token = env.register_stellar_asset_contract_v2(Address::generate(&env)).address();
+    let extra_token = env
+        .register_stellar_asset_contract_v2(Address::generate(&env))
+        .address();
     client.add_approved_token(&admin, &extra_token);
 
     let list = client.get_approved_tokens(&admin);
@@ -4343,7 +4368,9 @@ fn test_add_approved_token_idempotent() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
     let client = StellarSkillsContractClient::new(&env, &contract_id);
 
-    let new_token = env.register_stellar_asset_contract_v2(Address::generate(&env)).address();
+    let new_token = env
+        .register_stellar_asset_contract_v2(Address::generate(&env))
+        .address();
     client.add_approved_token(&admin, &new_token);
     client.add_approved_token(&admin, &new_token); // second call is a no-op
 
@@ -6421,11 +6448,7 @@ fn test_unfreeze_restores_only_courses_paused_by_freeze() {
     );
     client.pause_course(&admin, &manually_paused_id);
 
-    client.freeze_instructor(
-        &admin,
-        &instructor,
-        &String::from_str(&env, "test reason"),
-    );
+    client.freeze_instructor(&admin, &instructor, &String::from_str(&env, "test reason"));
     assert_eq!(
         client.get_course(&auto_paused_id).unwrap().paused_by,
         PausedBy::InstructorFreeze
@@ -7209,17 +7232,10 @@ fn test_events_emitted_for_admin_operations() {
         event_ledger,
         event_instructor,
         _event_expiry,
-    ): (
-        String,
-        Address,
-        String,
-        Address,
-        u32,
-        Address,
-        Option<u32>,
-    ) = last_event_val(&env, &contract_id, "certificate_issued")
-        .try_into_val(&env)
-        .unwrap();
+    ): (String, Address, String, Address, u32, Address, Option<u32>) =
+        last_event_val(&env, &contract_id, "certificate_issued")
+            .try_into_val(&env)
+            .unwrap();
     assert_eq!(event_certificate_id, cert_id);
     assert_eq!(event_student, student);
     assert_eq!(event_course_id, course_id);
@@ -7233,15 +7249,15 @@ fn test_events_emitted_for_admin_operations() {
     assert!(has_event(&env, &contract_id, "platform_paused"));
     let (event_admin, _event_ledger): (Address, u32) =
         last_event_val(&env, &contract_id, "platform_paused")
-        .try_into_val(&env)
-        .unwrap();
+            .try_into_val(&env)
+            .unwrap();
     assert_eq!(event_admin, admin);
 
     client.unpause_platform(&admin);
     let (event_admin, _event_ledger): (Address, u32) =
         last_event_val(&env, &contract_id, "platform_unpaused")
-        .try_into_val(&env)
-        .unwrap();
+            .try_into_val(&env)
+            .unwrap();
     assert_eq!(event_admin, admin);
 
     // update_default_fee
@@ -7342,10 +7358,9 @@ fn test_events_emitted_for_admin_operations() {
         Option<u32>,
         Option<u32>,
         u32,
-    ) =
-        last_event_val(&env, &contract_id, "platform_enrollment_cap_set")
-            .try_into_val(&env)
-            .unwrap();
+    ) = last_event_val(&env, &contract_id, "platform_enrollment_cap_set")
+        .try_into_val(&env)
+        .unwrap();
     assert_eq!(event_admin, admin);
     assert_eq!(event_old, None);
     assert_eq!(event_new, Some(500u32));
@@ -7685,10 +7700,9 @@ fn test_multi_sig_admin_events_record_both_actors() {
         Address,
         u32,
         i128,
-    ) =
-        last_event_val(&env, &contract_id, "course_archived")
-            .try_into_val(&env)
-            .unwrap();
+    ) = last_event_val(&env, &contract_id, "course_archived")
+        .try_into_val(&env)
+        .unwrap();
     assert_eq!(event_course_id, course_id);
     // No refunds expected for this archive
     assert!(
@@ -8204,7 +8218,8 @@ fn test_update_min_completion_ledgers_accepts_maximum() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
     let client = StellarSkillsContractClient::new(&env, &contract_id);
 
-    client.update_min_completion_ledgers(&admin, &StellarSkillsContract::MAX_MIN_COMPLETION_LEDGERS);
+    client
+        .update_min_completion_ledgers(&admin, &StellarSkillsContract::MAX_MIN_COMPLETION_LEDGERS);
 
     assert_eq!(
         client.get_min_completion_ledgers(),
@@ -8218,8 +8233,10 @@ fn test_update_min_completion_ledgers_rejects_extreme_value() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
     let client = StellarSkillsContractClient::new(&env, &contract_id);
 
-    client
-        .update_min_completion_ledgers(&admin, &(StellarSkillsContract::MAX_MIN_COMPLETION_LEDGERS + 1));
+    client.update_min_completion_ledgers(
+        &admin,
+        &(StellarSkillsContract::MAX_MIN_COMPLETION_LEDGERS + 1),
+    );
 }
 
 #[test]
@@ -11769,15 +11786,24 @@ fn test_issue_146_student_can_challenge_pending_revocation() {
         CertificateStatus::Disputed
     );
     assert!(!client.verify_certificate(&cert_id));
-    assert_eq!(client.get_course(&course_id).unwrap().certificates_issued, 0);
+    assert_eq!(
+        client.get_course(&course_id).unwrap().certificates_issued,
+        0
+    );
 
     client.resolve_revocation_challenge(&admin, &cert_id, &false);
     let cert = client.get_certificate(&admin, &cert_id);
     assert!(!cert.revoked);
     assert!(cert.revocation_deadline.is_none());
     assert!(client.verify_certificate(&cert_id));
-    assert_eq!(client.get_course(&course_id).unwrap().certificates_issued, 1);
-    assert_eq!(client.get_course(&course_id).unwrap().certificates_revoked, 0);
+    assert_eq!(
+        client.get_course(&course_id).unwrap().certificates_issued,
+        1
+    );
+    assert_eq!(
+        client.get_course(&course_id).unwrap().certificates_revoked,
+        0
+    );
 }
 
 #[test]
@@ -14009,7 +14035,13 @@ fn test_update_course_rejects_rejected_course() {
     client.reject_course(&admin, &course_id, &String::from_str(&env, "policy"));
 
     // Rejected courses must not have their price changed or version bumped (#386).
-    client.update_course(&instructor, &course_id, &Some(200_000_000i128), &None, &None);
+    client.update_course(
+        &instructor,
+        &course_id,
+        &Some(200_000_000i128),
+        &None,
+        &None,
+    );
 }
 
 #[test]
@@ -14153,7 +14185,8 @@ fn test_pause_course_extends_course_ttl() {
 
     advance_below_course_ttl_threshold(&env);
     assert!(
-        course_ttl(&env, &contract_id, &course_id) < StellarSkillsContract::PERSISTENT_TTL_THRESHOLD
+        course_ttl(&env, &contract_id, &course_id)
+            < StellarSkillsContract::PERSISTENT_TTL_THRESHOLD
     );
 
     client.pause_course(&instructor, &course_id);
@@ -14183,7 +14216,8 @@ fn test_unpause_course_extends_course_ttl() {
 
     advance_below_course_ttl_threshold(&env);
     assert!(
-        course_ttl(&env, &contract_id, &course_id) < StellarSkillsContract::PERSISTENT_TTL_THRESHOLD
+        course_ttl(&env, &contract_id, &course_id)
+            < StellarSkillsContract::PERSISTENT_TTL_THRESHOLD
     );
 
     client.unpause_course(&instructor, &course_id);
@@ -14213,7 +14247,8 @@ fn test_reject_course_extends_course_ttl() {
 
     advance_below_course_ttl_threshold(&env);
     assert!(
-        course_ttl(&env, &contract_id, &course_id) < StellarSkillsContract::PERSISTENT_TTL_THRESHOLD
+        course_ttl(&env, &contract_id, &course_id)
+            < StellarSkillsContract::PERSISTENT_TTL_THRESHOLD
     );
 
     client.reject_course(
@@ -14488,12 +14523,8 @@ fn test_bulk_revoke_only_affects_target_course() {
         "CERT-BULK-OTHER",
     );
 
-    let (revoked_count, next_offset) = client.bulk_revoke_course_certificates(
-        &admin,
-        &target_course_id,
-        &0u32,
-        &50u32,
-    );
+    let (revoked_count, next_offset) =
+        client.bulk_revoke_course_certificates(&admin, &target_course_id, &0u32, &50u32);
     assert_eq!(revoked_count, 2);
     assert_eq!(next_offset, 2);
 
@@ -14709,13 +14740,12 @@ fn test_bulk_revoke_unauthorized_caller_rejected() {
 
     // The instructor owns the course but must not be able to revoke its
     // certificates — bulk revocation is an admin-only power.
-    client
-        .bulk_revoke_course_certificates(
-            &instructor,
-            &String::from_str(&env, "COURSE-BULK-AUTH"),
-            &0u32,
-            &50u32,
-        );
+    client.bulk_revoke_course_certificates(
+        &instructor,
+        &String::from_str(&env, "COURSE-BULK-AUTH"),
+        &0u32,
+        &50u32,
+    );
 }
 
 #[test]
@@ -14724,13 +14754,12 @@ fn test_bulk_revoke_unknown_course_rejected() {
     let (env, contract_id, _token_id, admin, _sec_admin, _treasury, _instructor) = setup();
     let client = StellarSkillsContractClient::new(&env, &contract_id);
 
-    client
-        .bulk_revoke_course_certificates(
-            &admin,
-            &String::from_str(&env, "COURSE-DOES-NOT-EXIST"),
-            &0u32,
-            &50u32,
-        );
+    client.bulk_revoke_course_certificates(
+        &admin,
+        &String::from_str(&env, "COURSE-DOES-NOT-EXIST"),
+        &0u32,
+        &50u32,
+    );
 }
 
 #[test]
@@ -15326,7 +15355,8 @@ fn test_extend_certificate_ttl_keeps_certificate_live() {
         l.sequence_number += 400_000;
     });
     assert!(
-        certificate_ttl(&env, &contract_id, &cert_id) < StellarSkillsContract::PERSISTENT_TTL_THRESHOLD
+        certificate_ttl(&env, &contract_id, &cert_id)
+            < StellarSkillsContract::PERSISTENT_TTL_THRESHOLD
     );
     assert!(
         revocation_challenge_ttl(&env, &contract_id, &cert_id)
@@ -15405,7 +15435,8 @@ fn test_verify_certificate_extends_ttl_for_valid_certificate() {
         l.sequence_number += 400_000;
     });
     assert!(
-        certificate_ttl(&env, &contract_id, &cert_id) < StellarSkillsContract::PERSISTENT_TTL_THRESHOLD
+        certificate_ttl(&env, &contract_id, &cert_id)
+            < StellarSkillsContract::PERSISTENT_TTL_THRESHOLD
     );
 
     assert!(client.verify_certificate(&cert_id));
@@ -15576,7 +15607,10 @@ fn test_list_courses_clamps_limit_to_max_page_size() {
         page.get(StellarSkillsContract::MAX_PAGE_SIZE - 1).unwrap(),
         String::from_str(
             &env,
-            &format!("COURSE-PAGE-{:03}", StellarSkillsContract::MAX_PAGE_SIZE - 1)
+            &format!(
+                "COURSE-PAGE-{:03}",
+                StellarSkillsContract::MAX_PAGE_SIZE - 1
+            )
         )
     );
 
@@ -16449,16 +16483,13 @@ fn test_withdraw_tokens_preserves_arbitration_fees() {
     );
 
     let surplus = client.get_surplus_balance(&token_id);
-    client.withdraw_tokens(
-        &admin,
-        &sec_admin,
-        &token_id,
-        &surplus,
-        &destination,
-    );
+    client.withdraw_tokens(&admin, &sec_admin, &token_id, &surplus, &destination);
 
     assert_eq!(token_client.balance(&destination), surplus);
-    assert_eq!(token_client.balance(&contract_id), contract_balance - surplus);
+    assert_eq!(
+        token_client.balance(&contract_id),
+        contract_balance - surplus
+    );
     assert_eq!(client.get_arbitration_fees_held(&token_id), held);
 }
 
@@ -16478,13 +16509,7 @@ fn test_withdraw_tokens_preserves_refund_reserve() {
 
     let destination = Address::generate(&env);
     assert!(client
-        .try_withdraw_tokens(
-            &admin,
-            &sec_admin,
-            &token_id,
-            &(surplus + 1),
-            &destination,
-        )
+        .try_withdraw_tokens(&admin, &sec_admin, &token_id, &(surplus + 1), &destination,)
         .is_err());
 
     client.withdraw_tokens(&admin, &sec_admin, &token_id, &surplus, &destination);
@@ -16850,7 +16875,6 @@ fn test_claim_refund_after_deadline_succeeds() {
     assert_eq!(course.total_enrollments, 0);
     assert_eq!(course.refund_count, 1);
     assert_eq!(course.total_refunded, 1_000_000_000);
-
 }
 
 #[test]
@@ -16875,7 +16899,11 @@ fn test_blocked_student_cannot_claim_refund() {
     client.request_refund(&student, &course_id);
     fund_refund_reserve_for_test(&env, &client, &token_id, 200_000_000);
     let balance_before_claim = token::Client::new(&env, &token_id).balance(&student);
-    client.block_student(&admin, &student, &String::from_str(&env, "policy violation"));
+    client.block_student(
+        &admin,
+        &student,
+        &String::from_str(&env, "policy violation"),
+    );
     env.ledger().with_mut(|ledger| ledger.sequence_number += 11);
 
     assert!(client.try_claim_refund(&student, &course_id).is_err());
@@ -16886,7 +16914,10 @@ fn test_blocked_student_cannot_claim_refund() {
     );
     assert_eq!(client.get_refund_reserve(&token_id), 200_000_000);
     assert_eq!(
-        client.get_refund_request(&student, &course_id).unwrap().status,
+        client
+            .get_refund_request(&student, &course_id)
+            .unwrap()
+            .status,
         RefundStatus::Pending
     );
 }
@@ -18958,8 +18989,7 @@ fn test_treasury_getters_before_and_after_delay() {
 
     let scheduled_at = env.ledger().sequence();
     client.update_treasury(&admin, &sec_admin, &new_treasury);
-    let effective_ledger =
-        scheduled_at + StellarSkillsContract::TREASURY_UPDATE_DELAY_LEDGERS;
+    let effective_ledger = scheduled_at + StellarSkillsContract::TREASURY_UPDATE_DELAY_LEDGERS;
 
     // Before the delay: old treasury is effective, update is pending.
     assert_eq!(client.get_treasury(), treasury);
@@ -20737,11 +20767,7 @@ fn test_targeted_auth_refund_and_arbitration_entrypoints() {
         "COURSE-AUTH-ARBITRATION",
         100_000_000,
     );
-    client.enroll(
-        &arbitration_student,
-        &arbitration_course_id,
-        &i128::MAX,
-    );
+    client.enroll(&arbitration_student, &arbitration_course_id, &i128::MAX);
     invoke_with_auth!(
         &env,
         &client,
@@ -21447,10 +21473,7 @@ fn test_finalize_treasury_update_after_effective_ledger() {
             sym == Symbol::new(&env, "treasury_activated")
         })
         .count();
-    assert_eq!(
-        count, 1,
-        "treasury_activated must be emitted exactly once"
-    );
+    assert_eq!(count, 1, "treasury_activated must be emitted exactly once");
 
     // Second call: pending is already cleared — must be a no-op.
     let second = client.finalize_treasury_update();
@@ -23138,7 +23161,8 @@ fn test_debit_arbitration_fees_held_isolated() {
     client.escalate_to_arbitration(&student, &course_id);
     assert_eq!(client.get_arbitration_fees_held(&token_id), fee_per_case);
 
-    let instructor_lifetime_before = client.get_instructor_lifetime_earnings(&instructor, &token_id);
+    let instructor_lifetime_before =
+        client.get_instructor_lifetime_earnings(&instructor, &token_id);
 
     env.mock_all_auths_allowing_non_root_auth();
     client.resolve_arbitration(&admin, &student, &course_id, &true);
@@ -23205,7 +23229,8 @@ fn test_expired_admin_pair_can_recover_through_transfer() {
     let expiry = env.ledger().sequence() + 17_280;
     client.set_admin_expiry(&admin, &sec_admin, &Some(expiry));
 
-    env.ledger().with_mut(|ledger| ledger.sequence_number = expiry);
+    env.ledger()
+        .with_mut(|ledger| ledger.sequence_number = expiry);
 
     let new_admin = Address::generate(&env);
     let new_sec_admin = Address::generate(&env);

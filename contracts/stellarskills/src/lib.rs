@@ -3351,7 +3351,6 @@ impl StellarSkillsContract {
         total_paid
     }
 
-
     /// #706 — Callers read the `Course` once and pass it in so validation does
     /// not load the same record again.
     fn validate_enrollment(env: &Env, student: &Address, course_id: &String, course: &Course) {
@@ -3520,7 +3519,6 @@ impl StellarSkillsContract {
                 soroban_sdk::panic_with_error!(&env, Error::InvalidPrerequisite);
             }
         }
-
     }
 
     /// Reverts when the course's current price exceeds the maximum the student
@@ -3547,12 +3545,7 @@ impl StellarSkillsContract {
         );
     }
 
-    fn enroll_internal(
-        env: &Env,
-        student: &Address,
-        course_id: &String,
-        max_price: i128,
-    ) -> bool {
+    fn enroll_internal(env: &Env, student: &Address, course_id: &String, max_price: i128) -> bool {
         // #706 — One course read per enrollment, passed through validation
         // and the payment path instead of being fetched three times.
         let course = Self::get_course_internal(env, course_id)
@@ -4543,9 +4536,7 @@ impl StellarSkillsContract {
             if !prev_cert.revoked {
                 soroban_sdk::panic_with_error!(&env, Error::CertificateAlreadyIssued);
             }
-            if prev_cert.revocation_reason
-                != Some(String::from_str(&env, "ISSUED_IN_ERROR"))
-            {
+            if prev_cert.revocation_reason != Some(String::from_str(&env, "ISSUED_IN_ERROR")) {
                 soroban_sdk::panic_with_error!(&env, Error::CertificateError);
             }
             Some(prev_cert_id)
@@ -4701,12 +4692,7 @@ impl StellarSkillsContract {
     ///
     /// Emits `certificate_renewed` with
     /// `(certificate_id, admin, new_expiry, ledger_sequence)`.
-    pub fn renew_certificate(
-        env: Env,
-        admin: Address,
-        certificate_id: String,
-        new_expiry: u32,
-    ) {
+    pub fn renew_certificate(env: Env, admin: Address, certificate_id: String, new_expiry: u32) {
         admin.require_auth();
         Self::require_admin(&env, &admin, "renew_certificate");
 
@@ -5064,10 +5050,8 @@ impl StellarSkillsContract {
             cert.revocation_reason = None;
             cert.revocation_deadline = None;
             Self::update_instructor_stats(&env, &cert.instructor, |stats| {
-                stats.total_certificates = stats
-                    .total_certificates
-                    .checked_add(1)
-                    .unwrap_or_else(|| {
+                stats.total_certificates =
+                    stats.total_certificates.checked_add(1).unwrap_or_else(|| {
                         soroban_sdk::panic_with_error!(&env, Error::ArithmeticOverflow)
                     });
             });
@@ -5572,10 +5556,7 @@ impl StellarSkillsContract {
         if new_fee_pct > 100 {
             soroban_sdk::panic_with_error!(&env, Error::InvalidFeeConfig);
         }
-        Self::validate_fee_bps_with_risk(
-            new_fee_pct * 100,
-            &Self::risk_fee_config(&env),
-        );
+        Self::validate_fee_bps_with_risk(new_fee_pct * 100, &Self::risk_fee_config(&env));
 
         // #175 — Reject a same-value update before writing or emitting an event.
         let current_fee: u32 = env
@@ -5861,9 +5842,11 @@ impl StellarSkillsContract {
         // distinguish them from courses that were already paused.
         let course_list_key = DataKey::InstructorCourseList(instructor.clone());
         Self::extend_persistent_ttl_if_exists(&env, &course_list_key);
-        if let Some(course_ids) = env.storage().persistent().get::<DataKey, Vec<String>>(
-            &course_list_key,
-        ) {
+        if let Some(course_ids) = env
+            .storage()
+            .persistent()
+            .get::<DataKey, Vec<String>>(&course_list_key)
+        {
             for i in 0..course_ids.len() {
                 let course_id = course_ids.get(i).unwrap();
                 if let Some(mut course) = env
@@ -5906,9 +5889,11 @@ impl StellarSkillsContract {
 
         let course_list_key = DataKey::InstructorCourseList(instructor.clone());
         Self::extend_persistent_ttl_if_exists(&env, &course_list_key);
-        if let Some(course_ids) = env.storage().persistent().get::<DataKey, Vec<String>>(
-            &course_list_key,
-        ) {
+        if let Some(course_ids) = env
+            .storage()
+            .persistent()
+            .get::<DataKey, Vec<String>>(&course_list_key)
+        {
             for i in 0..course_ids.len() {
                 let course_id = course_ids.get(i).unwrap();
                 if let Some(mut course) = env
@@ -6154,7 +6139,10 @@ impl StellarSkillsContract {
         admin.require_auth();
         Self::require_admin(&env, &admin, "set_platform_enrollment_cap");
 
-        let old_cap: Option<u32> = env.storage().instance().get(&DataKey::PlatformEnrollmentCap);
+        let old_cap: Option<u32> = env
+            .storage()
+            .instance()
+            .get(&DataKey::PlatformEnrollmentCap);
         let current_total = Self::read_total_active_enrollments(&env);
 
         if let Some(cap_value) = cap {
@@ -6599,8 +6587,7 @@ impl StellarSkillsContract {
         }
 
         let (event_refund_amount, event_platform_amount, event_instructor_amount) = if approved {
-            let breakdown =
-                Self::apply_refund_approval(&env, &key, &mut request, refund_amount);
+            let breakdown = Self::apply_refund_approval(&env, &key, &mut request, refund_amount);
             (
                 breakdown.refund_amount,
                 breakdown.platform_refund,
@@ -7562,17 +7549,9 @@ impl StellarSkillsContract {
     /// valid *and* belongs to the student presenting it, without the auth that
     /// `get_certificate()` requires. Returns `false` for unknown, revoked,
     /// expired or mismatched certificates.
-    pub fn verify_certificate_for(
-        env: Env,
-        certificate_id: String,
-        student: Address,
-    ) -> bool {
+    pub fn verify_certificate_for(env: Env, certificate_id: String, student: Address) -> bool {
         let key = DataKey::Certificate(certificate_id.clone());
-        let Some(cert) = env
-            .storage()
-            .persistent()
-            .get::<DataKey, Certificate>(&key)
-        else {
+        let Some(cert) = env.storage().persistent().get::<DataKey, Certificate>(&key) else {
             return false;
         };
         cert.student == student
@@ -8951,10 +8930,7 @@ impl StellarSkillsContract {
             .instance()
             .get(&DataKey::RiskConfigEnabled)
             .unwrap_or(false);
-        let config: Option<RiskFeeConfig> = env
-            .storage()
-            .instance()
-            .get(&DataKey::RiskFeeConfig);
+        let config: Option<RiskFeeConfig> = env.storage().instance().get(&DataKey::RiskFeeConfig);
 
         let (score, surcharge_bps) = risk_surcharge(
             enabled,
@@ -9011,7 +8987,8 @@ impl StellarSkillsContract {
         // with the same message instead of silently quoting a zero fee.
         let mut platform_fee = Self::compute_fee_amount(env, payment_amount, effective_fee_bps);
         if let Some(override_bps) = course_fee_override_bps {
-            platform_fee = platform_fee.max(Self::compute_fee_amount(env, payment_amount, override_bps));
+            platform_fee =
+                platform_fee.max(Self::compute_fee_amount(env, payment_amount, override_bps));
         }
 
         RiskFeeApplied {
